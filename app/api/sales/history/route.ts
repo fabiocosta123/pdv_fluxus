@@ -12,6 +12,7 @@ export async function GET(request: Request) {
       to: url.searchParams.get("to"),
       fromTime: url.searchParams.get("fromTime"),
       toTime: url.searchParams.get("toTime"),
+      product: url.searchParams.get("product"),
     });
     return NextResponse.json(history);
   } catch (error) {

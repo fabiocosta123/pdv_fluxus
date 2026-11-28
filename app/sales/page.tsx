@@ -23,6 +23,15 @@ type Champion = {
   profit: number;
 };
 
+type ProductTotal = {
+  id: string;
+  name: string;
+  quantity: number;
+  revenue: number;
+  margin: number;
+  profit: number;
+};
+
 type HistorySale = {
   id: string;
   status: "COMPLETED" | "CANCELED";
@@ -71,11 +80,40 @@ function storeToday() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
+function isoToBr(iso: string) {
+  const [year, month, day] = iso.split("-");
+  return year && month && day ? `${day}/${month}/${year}` : "";
+}
+
+function brToIso(value: string) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return null;
+  }
+  const monthText = String(month).padStart(2, "0");
+  const dayText = String(day).padStart(2, "0");
+  return `${year}-${monthText}-${dayText}`;
+}
+
+function maskBrDate(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  const day = digits.slice(0, 2);
+  const month = digits.slice(2, 4);
+  const year = digits.slice(4, 8);
+  return [day, month, year].filter((part) => part.length > 0).join("/");
+}
+
 function when(value: string) {
   return new Date(value).toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
     day: "2-digit",
     month: "2-digit",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -102,8 +140,13 @@ export default function SalesPage() {
   const today = storeToday();
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
+  const [fromText, setFromText] = useState(() => isoToBr(today));
+  const [toText, setToText] = useState(() => isoToBr(today));
   const [fromTime, setFromTime] = useState("00:00");
   const [toTime, setToTime] = useState("23:59");
+  const [product, setProduct] = useState("");
+  const [productQuery, setProductQuery] = useState("");
+  const [productTotals, setProductTotals] = useState<ProductTotal[]>([]);
   const [sales, setSales] = useState<HistorySale[]>([]);
   const [champions, setChampions] = useState<{
     day: Champion | null;
@@ -123,18 +166,23 @@ export default function SalesPage() {
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const load = useCallback(async (range: { from: string; to: string; fromTime: string; toTime: string }) => {
-    setLoading(true);
-    const params = new URLSearchParams(range);
-    const response = await fetch(`/api/sales/history?${params}`);
-    const data = await response.json().catch(() => ({}));
-    setLoading(false);
-    if (!response.ok) {
-      toast.error(data.error || "Não foi possível carregar as vendas");
-      return;
-    }
-    setSales(data.sales ?? []);
-  }, []);
+  const load = useCallback(
+    async (range: { from: string; to: string; fromTime: string; toTime: string; product: string }) => {
+      setLoading(true);
+      const params = new URLSearchParams(range);
+      const response = await fetch(`/api/sales/history?${params}`);
+      const data = await response.json().catch(() => ({}));
+      setLoading(false);
+      if (!response.ok) {
+        toast.error(data.error || "Não foi possível carregar as vendas");
+        return;
+      }
+      setSales(data.sales ?? []);
+      setProductQuery(typeof data.product === "string" ? data.product : "");
+      setProductTotals(Array.isArray(data.products) ? data.products : []);
+    },
+    [],
+  );
 
   const loadSummary = useCallback(() => {
     fetch("/api/sales/champions")
@@ -146,7 +194,7 @@ export default function SalesPage() {
   }, []);
 
   useEffect(() => {
-    void load({ from, to, fromTime, toTime });
+    void load({ from, to, fromTime, toTime, product });
     loadSummary();
     fetch("/api/settings")
       .then((response) => (response.ok ? response.json() : null))
@@ -261,7 +309,7 @@ export default function SalesPage() {
     }
     toast.success("Venda atualizada. O troco foi recalculado.");
     setEditing(null);
-    void load({ from, to, fromTime, toTime });
+    void load({ from, to, fromTime, toTime, product });
     loadSummary();
   }
 
@@ -277,7 +325,7 @@ export default function SalesPage() {
     }
     toast.success("Venda estornada. O estoque voltou e o caixa deixou de contar essa venda.");
     setVoiding(null);
-    void load({ from, to, fromTime, toTime });
+    void load({ from, to, fromTime, toTime, product });
     loadSummary();
   }
 
@@ -351,61 +399,115 @@ export default function SalesPage() {
         </p>
 
         <form
-          className="bg-white rounded-2xl border p-4 grid grid-cols-2 md:grid-cols-5 gap-3 items-end"
+          className="bg-white rounded-2xl border p-4 space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
-            void load({ from, to, fromTime, toTime });
+            const fromIso = brToIso(fromText);
+            const toIso = brToIso(toText);
+            if (!fromIso || !toIso) {
+              toast.error("Informe a data no formato dd/mm/aaaa");
+              return;
+            }
+            setFrom(fromIso);
+            setTo(toIso);
+            void load({ from: fromIso, to: toIso, fromTime, toTime, product });
           }}
         >
-          <label className="text-[10px] font-black uppercase text-gray-400">
-            De
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              De
+              <input
+                value={fromText}
+                onChange={(event) => {
+                  const text = maskBrDate(event.target.value);
+                  setFromText(text);
+                  const iso = brToIso(text);
+                  if (iso) setFrom(iso);
+                }}
+                inputMode="numeric"
+                placeholder="dd/mm/aaaa"
+                maxLength={10}
+                className="mt-1 h-10 w-full border rounded-lg px-3 text-sm font-bold text-gray-800"
+              />
+            </label>
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              Horário
+              <input
+                type="time"
+                value={fromTime}
+                onChange={(event) => setFromTime(event.target.value)}
+                className="mt-1 h-10 w-full border rounded-lg px-3 text-sm font-bold text-gray-800"
+              />
+            </label>
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              Até
+              <input
+                value={toText}
+                onChange={(event) => {
+                  const text = maskBrDate(event.target.value);
+                  setToText(text);
+                  const iso = brToIso(text);
+                  if (iso) setTo(iso);
+                }}
+                inputMode="numeric"
+                placeholder="dd/mm/aaaa"
+                maxLength={10}
+                className="mt-1 h-10 w-full border rounded-lg px-3 text-sm font-bold text-gray-800"
+              />
+            </label>
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              Horário
+              <input
+                type="time"
+                value={toTime}
+                onChange={(event) => setToTime(event.target.value)}
+                className="mt-1 h-10 w-full border rounded-lg px-3 text-sm font-bold text-gray-800"
+              />
+            </label>
+          </div>
+          <div className="flex gap-3">
             <input
-              type="date"
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-              className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-bold text-gray-800"
+              value={product}
+              onChange={(event) => setProduct(event.target.value)}
+              placeholder="Produto, nome ou código"
+              aria-label="Produto"
+              className="h-10 min-w-0 flex-1 border rounded-lg px-3 text-sm font-bold text-gray-800"
             />
-          </label>
-          <label className="text-[10px] font-black uppercase text-gray-400">
-            Até
-            <input
-              type="date"
-              value={to}
-              onChange={(event) => setTo(event.target.value)}
-              className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-bold text-gray-800"
-            />
-          </label>
-          <label className="text-[10px] font-black uppercase text-gray-400">
-            Horário
-            <input
-              type="time"
-              value={fromTime}
-              onChange={(event) => setFromTime(event.target.value)}
-              className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-bold text-gray-800"
-            />
-          </label>
-          <label className="text-[10px] font-black uppercase text-gray-400">
-            Até
-            <input
-              type="time"
-              value={toTime}
-              onChange={(event) => setToTime(event.target.value)}
-              className="mt-1 w-full border rounded-lg px-3 py-2 text-sm font-bold text-gray-800"
-            />
-          </label>
-          <button
-            type="submit"
-            className="bg-sky-700 text-white font-black uppercase text-xs rounded-lg px-4 py-2.5"
-          >
-            Filtrar
-          </button>
+            <button
+              type="submit"
+              className="h-10 shrink-0 bg-sky-700 text-white font-black uppercase text-xs rounded-lg px-5"
+            >
+              Filtrar
+            </button>
+          </div>
         </form>
+
+        {!loading && productQuery && (
+          <section className="bg-white rounded-2xl border p-4">
+            <p className="text-[10px] font-black uppercase text-sky-700">Produto no período</p>
+            {productTotals.length === 0 ? (
+              <p className="mt-2 text-sm text-gray-400">Nenhuma venda concluída desse produto nesse período.</p>
+            ) : (
+              <div className="mt-2 divide-y divide-gray-100">
+                {productTotals.map((row) => (
+                  <div key={row.id} className="py-3 first:pt-1">
+                    <p className="font-black text-gray-800 uppercase">{row.name}</p>
+                    <p className="text-sm text-gray-600">
+                      {qtyLabel(row.quantity)} vendidos · {money(row.revenue)} · margem {marginLabel(row.margin)}
+                    </p>
+                    <p className="text-sm font-black text-emerald-700">Lucro {money(row.profit)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {loading && <p className="text-sm text-gray-400 text-center py-8">Carregando vendas...</p>}
 
         {!loading && sales.length === 0 && (
           <p className="bg-white rounded-2xl border p-8 text-center text-sm text-gray-400">
-            Nenhuma venda nesse período.
+            {productQuery ? "Nenhuma venda desse produto nesse período." : "Nenhuma venda nesse período."}
           </p>
         )}
 

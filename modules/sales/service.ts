@@ -295,6 +295,27 @@ type Champion = {
   profit: number;
 };
 
+function saleMargin(revenue: number, cost: number) {
+  const profit = revenue - cost;
+  const margin = revenue > 0 ? Math.round((profit / revenue) * 1000) / 10 : 0;
+  return { profit, margin };
+}
+
+function productNeedle(term: string) {
+  return term.trim().toLocaleLowerCase("pt-BR");
+}
+
+function itemMatchesProduct(
+  item: { name: string; product: { name: string; barCode: string | null } },
+  needle: string,
+) {
+  return (
+    item.name.toLocaleLowerCase("pt-BR").includes(needle) ||
+    item.product.name.toLocaleLowerCase("pt-BR").includes(needle) ||
+    (item.product.barCode ?? "").toLocaleLowerCase("pt-BR").includes(needle)
+  );
+}
+
 async function championBetween(from: string, to: string): Promise<Champion | null> {
   const { start, end } = historyBounds(from, to, "00:00", "23:59");
   const items = await prisma.saleItem.findMany({
@@ -325,8 +346,7 @@ async function championBetween(from: string, to: string): Promise<Champion | nul
 
   let best: Champion | null = null;
   for (const row of grouped.values()) {
-    const profit = row.revenue - row.cost;
-    const margin = row.revenue > 0 ? Math.round((profit / row.revenue) * 1000) / 10 : 0;
+    const { profit, margin } = saleMargin(row.revenue, row.cost);
     if (
       !best ||
       row.quantity > best.quantity ||
@@ -372,6 +392,7 @@ export async function listSales(input: {
   to?: string | null;
   fromTime?: string | null;
   toTime?: string | null;
+  product?: string | null;
 }) {
   const today = storeToday();
   const data = parse(saleHistorySchema, {
@@ -379,6 +400,7 @@ export async function listSales(input: {
     to: input.to || today,
     fromTime: input.fromTime || "00:00",
     toTime: input.toTime || "23:59",
+    product: input.product ?? "",
   });
   if (data.from > data.to || (data.from === data.to && data.fromTime > data.toTime)) {
     throw new AppError("O início do período é maior que o fim", 400);
@@ -390,7 +412,14 @@ export async function listSales(input: {
     orderBy: { createdAt: "desc" },
     include: {
       items: {
-        select: { name: true, quantity: true, priceAtSale: true, subtotal: true },
+        select: {
+          name: true,
+          quantity: true,
+          priceAtSale: true,
+          subtotal: true,
+          productId: true,
+          product: { select: { name: true, barCode: true, costPrice: true } },
+        },
         orderBy: { id: "asc" },
       },
       payments: { select: { method: true, value: true } },
@@ -399,12 +428,60 @@ export async function listSales(input: {
     },
   });
 
+  const needle = productNeedle(data.product);
+  const visible = needle
+    ? sales.filter((sale) => sale.items.some((item) => itemMatchesProduct(item, needle)))
+    : sales;
+
+  const grouped = new Map<
+    string,
+    { id: string; name: string; quantity: number; revenue: number; cost: number }
+  >();
+  if (needle) {
+    for (const sale of visible) {
+      if (sale.status !== SaleStatus.COMPLETED) continue;
+      for (const item of sale.items) {
+        if (!itemMatchesProduct(item, needle)) continue;
+        const quantity = Number(item.quantity);
+        const current = grouped.get(item.productId) ?? {
+          id: item.productId,
+          name: item.product.name || item.name,
+          quantity: 0,
+          revenue: 0,
+          cost: 0,
+        };
+        current.quantity += quantity;
+        current.revenue += item.subtotal;
+        current.cost += Math.round(Number(item.product.costPrice) * quantity);
+        grouped.set(item.productId, current);
+      }
+    }
+  }
+
+  const products = [...grouped.values()]
+    .map((row) => {
+      const { profit, margin } = saleMargin(row.revenue, row.cost);
+      return {
+        id: row.id,
+        name: row.name,
+        quantity: row.quantity,
+        revenue: row.revenue,
+        margin,
+        profit,
+      };
+    })
+    .sort(
+      (a, b) => b.quantity - a.quantity || b.profit - a.profit || a.name.localeCompare(b.name, "pt-BR"),
+    );
+
   return {
     from: data.from,
     to: data.to,
     fromTime: data.fromTime,
     toTime: data.toTime,
-    sales: sales.map((sale) => ({
+    product: data.product,
+    products,
+    sales: visible.map((sale) => ({
       id: sale.id,
       status: sale.status,
       total: sale.total,

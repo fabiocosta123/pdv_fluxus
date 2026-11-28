@@ -28,6 +28,7 @@ export const saleHistorySchema = z.object({
   to: day,
   fromTime: clock,
   toTime: clock,
+  product: z.string().trim().max(80, "Nome do produto longo demais").optional().default(""),
 });
 
 export const updateSaleSchema = z.object({
