@@ -19,6 +19,7 @@ import {
   expectedAmount,
 } from "@/modules/cashier/conference";
 import { ArrowLeft } from "lucide-react";
+import { ScaleWeightDialog } from "./components/ScaleWeightDialog";
 import {
   findSuggestions,
   parseSaleInput,
@@ -61,6 +62,9 @@ export default function PDVPage() {
     "SANGRIA" | "APORTE" | "FECHAMENTO"
   >("SANGRIA");
   const [isProductSearchOpen, setIsProductSearchOpen] = useState(false);
+  const [scaleProduct, setScaleProduct] = useState<Product | null>(null);
+  const scaleOpenRef = useRef(false);
+  scaleOpenRef.current = scaleProduct !== null;
 
   const [store, setStore] = useState<StoreSettings>(STORE_DEFAULTS);
   const [printSize, setPrintSize] = useState<"58mm" | "80mm">(STORE_DEFAULTS.printWidth);
@@ -663,6 +667,15 @@ export default function PDVPage() {
     if (parsed.isScaleLabel && product.price > 0) {
       quantity = parsed.priceFromLabel / (product.price / 100);
     }
+    const weighed = (product.unit ?? "").trim().toLowerCase() === "kg";
+    const typedQuantity = barcode.includes("*");
+    if (weighed && !parsed.isScaleLabel && !typedQuantity) {
+      setScaleProduct(product);
+      setBarcode("");
+      setHighlightedIndex(-1);
+      setRemoteMatches(null);
+      return;
+    }
     addToCart(product, quantity);
     setBarcode("");
     setHighlightedIndex(-1);
@@ -793,6 +806,14 @@ export default function PDVPage() {
   // atalhos teclado
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (scaleOpenRef.current) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setScaleProduct(null);
+        }
+        if (e.key === "Delete") e.preventDefault();
+        return;
+      }
       const blockedKeys = ["F1", "F2", "F3", "F4", "F5", "F8", "F9", "F10"];
 
       if (blockedKeys.includes(e.key)) {
@@ -810,9 +831,9 @@ export default function PDVPage() {
 
   // Foco automático
   useEffect(() => {
-    if (!isPaymentModalOpen && window.innerWidth > 768)
+    if (!isPaymentModalOpen && !scaleProduct && window.innerWidth > 768)
       inputRef.current?.focus();
-  }, [isPaymentModalOpen]);
+  }, [isPaymentModalOpen, scaleProduct]);
 
   // define o valor no momento em que o modal abre
   useEffect(() => {
@@ -1114,6 +1135,20 @@ export default function PDVPage() {
             </button>
           </div>
         </div>
+
+        {scaleProduct && (
+          <ScaleWeightDialog
+            name={scaleProduct.name}
+            price={scaleProduct.price}
+            onClose={() => setScaleProduct(null)}
+            onConfirm={(kg) => {
+              const product = scaleProduct;
+              setScaleProduct(null);
+              addToCart(product, kg);
+              inputRef.current?.focus();
+            }}
+          />
+        )}
 
         {/* MODAIS GERENCIADOS POR ESTADO */}
         {isPaymentModalOpen && (
