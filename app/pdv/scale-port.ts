@@ -3,6 +3,22 @@ import { parseFilizolaFrame, type ScaleReading } from "./filizola";
 const ENQ = 0x05;
 const READ_TIMEOUT_MS = 800;
 
+type ScaleSerialPort = {
+  readable: ReadableStream<Uint8Array> | null;
+  writable: WritableStream<Uint8Array> | null;
+  open: (options: {
+    baudRate: number;
+    dataBits: number;
+    stopBits: number;
+    parity: "none";
+  }) => Promise<void>;
+};
+
+type ScaleSerial = {
+  getPorts: () => Promise<ScaleSerialPort[]>;
+  requestPort: () => Promise<ScaleSerialPort>;
+};
+
 export class ScalePortError extends Error {
   constructor(
     message: string,
@@ -12,19 +28,25 @@ export class ScalePortError extends Error {
   }
 }
 
-let port: SerialPort | null = null;
+let port: ScaleSerialPort | null = null;
 let queue: Promise<void> = Promise.resolve();
 
+function browserSerial() {
+  if (typeof navigator === "undefined" || !("serial" in navigator)) return null;
+  return navigator.serial as ScaleSerial;
+}
+
 export function scaleSupported() {
-  return typeof navigator !== "undefined" && "serial" in navigator;
+  return browserSerial() !== null;
 }
 
 async function openGrantedPort() {
-  if (!scaleSupported()) {
+  const serial = browserSerial();
+  if (!serial) {
     throw new ScalePortError("Este navegador não lê a balança. Use o Chrome do caixa.", "unsupported");
   }
   if (!port) {
-    const granted = await navigator.serial.getPorts();
+    const granted = await serial.getPorts();
     port = granted[0] ?? null;
   }
   if (!port) {
@@ -37,17 +59,18 @@ async function openGrantedPort() {
 }
 
 export async function connectScale() {
-  if (!scaleSupported()) {
+  const serial = browserSerial();
+  if (!serial) {
     throw new ScalePortError("Este navegador não lê a balança. Use o Chrome do caixa.", "unsupported");
   }
-  port = await navigator.serial.requestPort();
+  port = await serial.requestPort();
   if (!port.readable || !port.writable) {
     await port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" });
   }
   return port;
 }
 
-async function readFrame(current: SerialPort) {
+async function readFrame(current: ScaleSerialPort) {
   const writer = current.writable?.getWriter();
   if (!writer) throw new ScalePortError("A porta da balança não está aberta.", "io");
   try {
