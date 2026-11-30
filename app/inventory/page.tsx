@@ -15,6 +15,7 @@ import {
   Package,
   Printer,
   TrendingUp,
+  ArrowLeftRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { money } from "@/app/finance/format";
@@ -99,7 +100,13 @@ export default function InventoryPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Link
+            href="/inventory/movement"
+            className="bg-white text-gray-700 border border-gray-200 px-5 py-3 rounded-xl text-xs font-black hover:bg-gray-50 active:scale-95 transition-all flex items-center gap-2 uppercase tracking-tighter"
+          >
+            <ArrowLeftRight size={18} /> Entrada / Saída
+          </Link>
           <Link
             href="/inventory/labels"
             className="bg-white text-gray-700 border border-gray-200 px-5 py-3 rounded-xl text-xs font-black hover:bg-gray-50 active:scale-95 transition-all flex items-center gap-2 uppercase tracking-tighter"

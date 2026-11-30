@@ -109,3 +109,10 @@ export const updateProductSchema = z
 export const setProductActiveSchema = z.object({
   isActive: z.boolean(),
 });
+
+export const stockMovementSchema = z.object({
+  direction: z.enum(["IN", "OUT"]),
+  quantity: finiteNumber(
+    z.number().positive("Informe uma quantidade maior que zero").max(999999, "Quantidade alta demais"),
+  ),
+});

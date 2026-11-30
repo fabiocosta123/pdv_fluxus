@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ClipboardList,
   DollarSign,
   Package,
@@ -21,6 +22,13 @@ const items = [
     icon: <Package className="w-8 h-8" />,
     color: "bg-orange-500",
     path: "/inventory",
+  },
+  {
+    title: "Entrada / Saída",
+    description: "Soma ou tira a quantidade do estoque",
+    icon: <ArrowLeftRight className="w-8 h-8" />,
+    color: "bg-teal-600",
+    path: "/inventory/movement",
   },
   {
     title: "Etiquetas",

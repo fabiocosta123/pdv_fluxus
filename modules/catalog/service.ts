@@ -5,8 +5,12 @@ import { icmsUsesRate, pisCofinsUsesRate } from "./fiscal";
 import {
   createProductSchema,
   setProductActiveSchema,
+  stockMovementSchema,
   updateProductSchema,
 } from "./schema";
+import { normalizeUnit } from "./units";
+
+const DISCRETE_UNITS = new Set(["un", "pc", "cx", "unidade"]);
 
 function fiscalData(data: {
   ncm: string;
@@ -106,6 +110,35 @@ export async function updateProduct(id: string, input: unknown) {
       ...fiscalData(data),
     },
   });
+}
+
+export async function moveProductStock(id: string, input: unknown) {
+  const data = parse(stockMovementSchema, input);
+  const product = await getProduct(id);
+  const quantity = data.quantity;
+  const unit = normalizeUnit(product.unit);
+
+  if (DISCRETE_UNITS.has(unit)) {
+    if (!Number.isInteger(quantity)) {
+      throw new AppError("Essa unidade entra em quantidade inteira", 400);
+    }
+  } else if (Math.abs(quantity * 1000 - Math.round(quantity * 1000)) > 1e-6) {
+    throw new AppError("Use no máximo 3 casas decimais", 400);
+  }
+
+  const updated = await prisma.product.update({
+    where: { id },
+    data: { stock: { increment: data.direction === "IN" ? quantity : -quantity } },
+  });
+
+  return {
+    id: updated.id,
+    name: updated.name,
+    unit: updated.unit,
+    stock: Number(updated.stock),
+    direction: data.direction,
+    quantity,
+  };
 }
 
 export async function setProductActive(id: string, input: unknown) {
