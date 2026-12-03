@@ -72,8 +72,7 @@ export default function FinancePage() {
     void load("", "");
   }, [load]);
 
-  const replacementCost = summary ? summary.salesTotal - summary.profit : 0;
-  const balance = summary ? summary.availableTotal - summary.expensePaid - replacementCost : 0;
+  const balance = summary ? summary.availableTotal - summary.expensePaid : 0;
   const movement = summary
     ? salesMovement(summary.salesTotal, summary.previousSalesTotal, summary.from, summary.to)
     : null;
@@ -165,11 +164,7 @@ export default function FinancePage() {
               <Stat
                 label="Sobrou"
                 value={money(balance)}
-                hint={
-                  replacementCost > 0
-                    ? `Tira o que saiu e separa ${money(replacementCost)} para repor o que foi vendido`
-                    : "Disponível menos o que saiu"
-                }
+                hint="Disponível menos o que saiu"
                 valueClass="text-blue-600"
               />
             </section>
@@ -182,7 +177,7 @@ export default function FinancePage() {
                   <div>
                     <p className="text-[10px] font-black uppercase text-amber-700">Projeção do mês</p>
                     <p className="text-sm text-gray-500">
-                      Dia {outlook.elapsedDays} de {outlook.daysInMonth}. O lucro já desconta o custo do produto vendido.
+                      Dia {outlook.elapsedDays} de {outlook.daysInMonth}. O lucro já tira a reposição do vendido e as contas do mês.
                     </p>
                   </div>
                   <label className="text-[10px] font-black uppercase text-gray-500">
@@ -195,9 +190,20 @@ export default function FinancePage() {
                   </label>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <Stat label="Vendas até agora" value={money(outlook.salesSoFar)} hint={`Projeção ${money(outlook.projectedSales)}`} valueClass="text-blue-600" />
-                  <Stat label="Lucro projetado" value={money(outlook.projectedProfit)} hint="Preço menos o custo, no ritmo atual" valueClass="text-emerald-600" />
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <Stat
+                    label="Projeção de vendas"
+                    value={money(outlook.projectedSales)}
+                    hint="Ritmo das vendas até agora, levado até o fim do mês"
+                    valueClass="text-blue-600"
+                  />
+                  <Stat
+                    label="Lucro"
+                    value={money(outlook.left)}
+                    hint="Projeção do preço menos a reposição do vendido e as contas do mês"
+                    valueClass={outlook.left < 0 ? "text-red-600" : "text-emerald-600"}
+                  />
+                  <Stat label="Vendas até agora" value={money(outlook.salesSoFar)} hint="Vendas concluídas neste mês" valueClass="text-blue-600" />
                   <Stat label="Contas do mês" value={money(outlook.bills)} hint="Pagas neste mês e as que vencem até o fim, inclusive atrasadas" valueClass="text-red-600" />
                 </div>
 
@@ -343,8 +349,8 @@ function outlookDetail(outlook: MonthOutlook, goal: number) {
   if (outlook.onTrack) {
     const spare = outlook.left - goal;
     return goal > 0
-      ? `O lucro projetado é ${money(outlook.projectedProfit)} e as contas somam ${money(outlook.bills)}. Sobra ${money(outlook.left)}, ${money(spare)} acima da meta.`
-      : `O lucro projetado é ${money(outlook.projectedProfit)}. Depois das contas, sobram ${money(outlook.left)}.`;
+      ? `A projeção de vendas é ${money(outlook.projectedSales)}. O lucro, já sem a reposição e as contas, fica em ${money(outlook.left)}, ${money(spare)} acima da meta.`
+      : `A projeção de vendas é ${money(outlook.projectedSales)}. O lucro, já sem a reposição e as contas, fica em ${money(outlook.left)}.`;
   }
 
   const margin = outlook.profitSoFar / outlook.salesSoFar;
