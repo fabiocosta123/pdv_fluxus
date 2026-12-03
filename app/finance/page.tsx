@@ -72,7 +72,8 @@ export default function FinancePage() {
     void load("", "");
   }, [load]);
 
-  const balance = summary ? summary.availableTotal - summary.expensePaid : 0;
+  const replacementCost = summary ? summary.salesTotal - summary.profit : 0;
+  const balance = summary ? summary.availableTotal - summary.expensePaid - replacementCost : 0;
   const movement = summary
     ? salesMovement(summary.salesTotal, summary.previousSalesTotal, summary.from, summary.to)
     : null;
@@ -164,7 +165,11 @@ export default function FinancePage() {
               <Stat
                 label="Sobrou"
                 value={money(balance)}
-                hint="Disponível menos o que saiu"
+                hint={
+                  replacementCost > 0
+                    ? `Tira o que saiu e separa ${money(replacementCost)} para repor o que foi vendido`
+                    : "Disponível menos o que saiu"
+                }
                 valueClass="text-blue-600"
               />
             </section>
