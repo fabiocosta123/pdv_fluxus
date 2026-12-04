@@ -8,7 +8,7 @@ const require = createRequire(new URL("../package.json", import.meta.url));
 const { Client } = require("pg");
 
 const databaseId = "db_t90ogykr5m5iwte95465015h";
-const root = dirname(fileURLToPath(new URL("..", import.meta.url)));
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const migrations = [
   "20261204140000_add_purchase_order",
   "20261204153000_partial_pay_recurrence_sale_price",
