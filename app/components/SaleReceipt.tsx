@@ -149,7 +149,7 @@ export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80
         {(lastSale.change ?? 0) > 0 && (
           <div className="flex justify-between text-[10px] italic">
             <span>TROCO:</span>
-            <span>{brl(lastSale.change)}</span>
+            <span>{brl(lastSale.change ?? 0)}</span>
           </div>
         )}
       </div>
