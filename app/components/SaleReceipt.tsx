@@ -34,6 +34,10 @@ export function ReceiptPageStyle({ width }: { width: PrintWidthId }) {
   );
 }
 
+function brl(cents: number) {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
 export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80mm" }: ReceiptProps) => {
   if (!lastSale) return null;
 
@@ -43,6 +47,22 @@ export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80
     if (method !== "CARTEIRA" && method !== "WALLET") return sum;
     return sum + Number(payment.value ?? 0);
   }, 0);
+  const itemDiscount = lastSale.cart.reduce(
+    (sum: number, item: { discount?: number }) => sum + Math.max(0, Number(item.discount) || 0),
+    0,
+  );
+  const saleDiscount = Math.max(0, Number(lastSale.discount) || 0);
+  const payable = Math.max(0, Number(lastSale.total) || 0);
+  const purchaseTotal = payable + saleDiscount + itemDiscount;
+  const paidByMethod: { method: string; value: number }[] = [];
+  for (const payment of lastSale.payments as { method?: string; value?: number }[]) {
+    const method = String(payment.method ?? "").trim();
+    const value = Number(payment.value) || 0;
+    if (!method || value <= 0) continue;
+    const current = paidByMethod.find((row) => row.method === method);
+    if (current) current.value += value;
+    else paidByMethod.push({ method, value });
+  }
 
   return (
     <>
@@ -95,8 +115,7 @@ export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80
               {item.discount > 0 && (
                 <tr>
                   <td colSpan={3} className="pb-1 text-[10px]">
-                    Desconto no item de{" "}
-                    {(item.discount / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                    Desconto em {item.name} de {brl(item.discount)}
                   </td>
                 </tr>
               )}
@@ -108,31 +127,29 @@ export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80
       <div className="border-t border-black pt-1 space-y-1">
         {(lastSale.discount ?? 0) > 0 && (
           <p className="text-[10px]">
-            Desconto de{" "}
-            {((lastSale.discount ?? 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+            Desconto de {brl(lastSale.discount ?? 0)}
           </p>
         )}
+        <div className="flex justify-between text-[10px]">
+          <span>TOTAL DA COMPRA:</span>
+          <span>{brl(purchaseTotal)}</span>
+        </div>
         <div className="flex justify-between font-bold text-sm">
-          <span>TOTAL:</span>
-          <span>
-            {(lastSale.total / 100).toLocaleString("pt-BR", {
-              style: "currency",
-              currency: "BRL",
-            })}
-          </span>
+          <span>TOTAL A PAGAR:</span>
+          <span>{brl(payable)}</span>
         </div>
 
-        {lastSale.payments.map((p: any, i: number) => (
-          <div key={i} className="flex justify-between text-[10px]">
-            <span>{p.method}:</span>
-            <span>{(p.value / 100).toFixed(2)}</span>
+        {paidByMethod.map((payment) => (
+          <div key={payment.method} className="flex justify-between text-[10px]">
+            <span>{payment.method}:</span>
+            <span>{brl(payment.value)}</span>
           </div>
         ))}
 
-        {lastSale.change && lastSale.change > 0 && (
+        {(lastSale.change ?? 0) > 0 && (
           <div className="flex justify-between text-[10px] italic">
             <span>TROCO:</span>
-            <span>{(lastSale.change / 100).toFixed(2)}</span>
+            <span>{brl(lastSale.change)}</span>
           </div>
         )}
       </div>

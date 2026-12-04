@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { MoneyInput } from "../../components/MoneyInput";
 import { formatDocument, onlyDigits } from "@/modules/customers/document";
 import type { CustomerRecord } from "@/modules/customers/types";
+import { customerBenefit } from "@/modules/promotions/pricing";
 
 interface PaymentModalProps {
   total: number;
@@ -84,6 +85,10 @@ export const PaymentModal = ({
   }
 
   function addWallet() {
+    if (customerBenefit(customer?.name) === "INTERNO") {
+      toast.error("Cliente interno não gera conta a receber");
+      return;
+    }
     if (!customer) {
       toast.error("Selecione um cliente cadastrado");
       return;
@@ -357,7 +362,8 @@ export const PaymentModal = ({
               <button
                 type="button"
                 onClick={addWallet}
-                className="col-span-2 bg-indigo-600 text-white py-2.5 px-3 rounded-lg font-bold text-xs flex justify-between items-center"
+                disabled={customerBenefit(customer?.name) === "INTERNO"}
+                className="col-span-2 bg-indigo-600 text-white py-2.5 px-3 rounded-lg font-bold text-xs flex justify-between items-center disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>CARTEIRA</span>
                 <span className="bg-indigo-500 text-white px-1.5 py-0.5 rounded text-[9px]">F6</span>

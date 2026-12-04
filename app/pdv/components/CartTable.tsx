@@ -85,11 +85,11 @@ function CartRow({
     <tr className={`group text-sm font-bold lg:text-lg ${pinned ? "text-blue-950" : "hover:bg-gray-50"}`}>
       <td className="w-16 px-2 py-4 font-mono text-gray-400">{String(index + 1).padStart(3, "0")}</td>
       <td className="w-1/2 overflow-hidden px-2 py-4">
-        <div className="flex flex-col truncate">
+        <div className="flex min-w-0 flex-col">
           <span className="truncate uppercase text-blue-900">{item.name}</span>
           {(item.discount ?? 0) > 0 && (
-            <span className="mt-1 text-[10px] font-bold normal-case text-rose-600">
-              Desconto no item de{" "}
+            <span className="mt-1 whitespace-normal text-[10px] font-bold normal-case text-rose-600">
+              Desconto em {item.name} de{" "}
               {((item.discount ?? 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
             </span>
           )}

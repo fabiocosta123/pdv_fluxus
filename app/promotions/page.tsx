@@ -7,7 +7,7 @@ import { ArrowLeft, Trash2 } from "lucide-react";
 import { MoneyInput } from "@/app/components/MoneyInput";
 import { money, showDate } from "@/app/finance/format";
 import { marginPercent } from "@/modules/catalog/margin";
-import { unitAfterDiscount, type DiscountMode, type OfferKind } from "@/modules/promotions/pricing";
+import { discountFromOfferPrice, unitAfterDiscount, type DiscountMode, type OfferKind } from "@/modules/promotions/pricing";
 
 type CatalogProduct = {
   id: string;
@@ -118,6 +118,19 @@ export default function PromotionsPage() {
     .filter((product): product is CatalogProduct => Boolean(product));
   const percent = Number(percentText);
   const discountAmount = mode === "PORCENTAGEM" ? (Number.isInteger(percent) ? percent : 0) : amount;
+  const reference = chosen[0];
+  const referenceShelf = reference ? Math.max(0, Math.round(Number(reference.price) || 0)) : 0;
+  const offerPrice = referenceShelf > 0 ? unitAfterDiscount(referenceShelf, mode, discountAmount) : 0;
+
+  function applyOfferPrice(cents: number) {
+    if (referenceShelf <= 0) return;
+    const discount = discountFromOfferPrice(referenceShelf, cents, mode);
+    if (mode === "VALOR") {
+      setAmount(discount);
+      return;
+    }
+    setPercentText(discount > 0 ? String(discount) : "");
+  }
 
   async function save() {
     if (name.trim().length < 2) {
@@ -200,99 +213,21 @@ export default function PromotionsPage() {
         </button>
         <div>
           <h1 className="text-xl font-black text-gray-800">Promoção</h1>
-          <p className="text-xs text-gray-400">Oferta no item ou campanha a partir de uma quantidade.</p>
+          <p className="text-xs text-gray-400">Oferta em qualquer quantidade, ou campanha a partir de tantas unidades do mesmo produto.</p>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto p-6 space-y-6">
         <section className="bg-white rounded-2xl border p-5 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-[10px] font-black uppercase text-gray-400 sm:col-span-2">
-              Nome
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
-                placeholder="Terça verde"
-              />
-            </label>
-            <label className="text-[10px] font-black uppercase text-gray-400">
-              Tipo
-              <select
-                value={kind}
-                onChange={(event) => setKind(event.target.value as OfferKind)}
-                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
-              >
-                <option value="PROMOCAO">Promoção</option>
-                <option value="CAMPANHA">Campanha</option>
-              </select>
-            </label>
-            <label className="text-[10px] font-black uppercase text-gray-400">
-              Desconto
-              <select
-                value={mode}
-                onChange={(event) => {
-                  setMode(event.target.value as DiscountMode);
-                  setAmount(0);
-                  setPercentText("");
-                }}
-                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
-              >
-                <option value="VALOR">Valor</option>
-                <option value="PORCENTAGEM">Porcentagem</option>
-              </select>
-            </label>
-            {mode === "VALOR" ? (
-              <label className="text-[10px] font-black uppercase text-gray-400">
-                Valor do desconto
-                <MoneyInput
-                  value={amount}
-                  onChange={setAmount}
-                  className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
-                />
-              </label>
-            ) : (
-              <label className="text-[10px] font-black uppercase text-gray-400">
-                Porcentagem
-                <input
-                  inputMode="numeric"
-                  value={percentText}
-                  onChange={(event) => setPercentText(event.target.value.replace(/\D/g, "").slice(0, 3))}
-                  className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
-                  placeholder="10"
-                />
-              </label>
-            )}
-            {kind === "CAMPANHA" && (
-              <label className="text-[10px] font-black uppercase text-gray-400">
-                A partir de
-                <input
-                  inputMode="decimal"
-                  value={minQuantityText}
-                  onChange={(event) => setMinQuantityText(event.target.value)}
-                  className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
-                />
-              </label>
-            )}
-            <label className="text-[10px] font-black uppercase text-gray-400">
-              Início
-              <input
-                type="date"
-                value={startsOn}
-                onChange={(event) => setStartsOn(event.target.value)}
-                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
-              />
-            </label>
-            <label className="text-[10px] font-black uppercase text-gray-400">
-              Término
-              <input
-                type="date"
-                value={endsOn}
-                onChange={(event) => setEndsOn(event.target.value)}
-                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
-              />
-            </label>
-          </div>
+          <label className="text-[10px] font-black uppercase text-gray-400">
+            Nome
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+              placeholder="Terça verde"
+            />
+          </label>
 
           <div>
             <label className="text-[10px] font-black uppercase text-gray-400">
@@ -356,16 +291,116 @@ export default function PromotionsPage() {
             </div>
           )}
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              Tipo
+              <select
+                value={kind}
+                onChange={(event) => setKind(event.target.value as OfferKind)}
+                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+              >
+                <option value="PROMOCAO">Promoção</option>
+                <option value="CAMPANHA">Campanha</option>
+              </select>
+              <span className="mt-1 block text-[10px] font-bold normal-case text-gray-400">
+                {kind === "CAMPANHA"
+                  ? "O desconto entra a partir da quantidade do mesmo produto."
+                  : "Qualquer quantidade sai com o desconto."}
+              </span>
+            </label>
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              Desconto
+              <select
+                value={mode}
+                onChange={(event) => {
+                  setMode(event.target.value as DiscountMode);
+                  setAmount(0);
+                  setPercentText("");
+                }}
+                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+              >
+                <option value="VALOR">Valor</option>
+                <option value="PORCENTAGEM">Porcentagem</option>
+              </select>
+            </label>
+            {mode === "VALOR" ? (
+              <label className="text-[10px] font-black uppercase text-gray-400">
+                Valor do desconto
+                <MoneyInput
+                  value={amount}
+                  onChange={setAmount}
+                  className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+                />
+              </label>
+            ) : (
+              <label className="text-[10px] font-black uppercase text-gray-400">
+                Porcentagem
+                <input
+                  inputMode="numeric"
+                  value={percentText}
+                  onChange={(event) => setPercentText(event.target.value.replace(/\D/g, "").slice(0, 3))}
+                  className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+                  placeholder="10"
+                />
+              </label>
+            )}
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              Preço com desconto
+              <MoneyInput
+                value={offerPrice}
+                onChange={applyOfferPrice}
+                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+              />
+              <span className="mt-1 block text-[10px] font-bold normal-case text-gray-400">
+                {reference
+                  ? `Sobre ${reference.name}. Preenche o desconto em ${mode === "VALOR" ? "valor" : "porcentagem"}.`
+                  : "Inclua o produto para calcular o desconto."}
+              </span>
+            </label>
+            {kind === "CAMPANHA" && (
+              <label className="text-[10px] font-black uppercase text-gray-400">
+                A partir de quantas unidades
+                <input
+                  inputMode="decimal"
+                  value={minQuantityText}
+                  onChange={(event) => setMinQuantityText(event.target.value)}
+                  className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+                />
+                <span className="mt-1 block text-[10px] font-bold normal-case text-gray-400">
+                  Exemplo: 3 cremes de leite de R$ 4,29 saem a R$ 4,19.
+                </span>
+              </label>
+            )}
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              Início
+              <input
+                type="date"
+                value={startsOn}
+                onChange={(event) => setStartsOn(event.target.value)}
+                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+              />
+            </label>
+            <label className="text-[10px] font-black uppercase text-gray-400">
+              Término
+              <input
+                type="date"
+                value={endsOn}
+                onChange={(event) => setEndsOn(event.target.value)}
+                className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
+              />
+            </label>
+          </div>
+
           <button
             type="button"
             onClick={() => void save()}
             disabled={saving}
             className="rounded-xl bg-gray-900 px-5 py-3 text-xs font-black uppercase tracking-tighter text-white disabled:opacity-60"
           >
-            {saving ? "Lançando..." : "Lançar promoção"}
+            {saving ? "Lançando..." : kind === "CAMPANHA" ? "Lançar campanha" : "Lançar promoção"}
           </button>
           <p className="text-xs text-gray-400">
-            Na promoção, qualquer quantidade leva o desconto. Na campanha, o desconto começa na quantidade informada. O cupom mostra o valor em reais embaixo do item.
+            Na campanha, escolha o tipo Campanha, informe a partir de quantas unidades e o preço com desconto. Três unidades do mesmo produto, como o creme de leite, saem pelo preço de oferta. Abaixo disso, permanece o preço de prateleira.
           </p>
         </section>
 

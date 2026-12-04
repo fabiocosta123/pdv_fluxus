@@ -133,7 +133,6 @@ export default function PDVPage() {
     const line = quote.lines.find((entry) => entry.productId === item.id);
     return {
       ...item,
-      price: line?.priceAtSale ?? item.price,
       subtotal: line?.subtotal ?? item.subtotal,
       discount: line?.discount ?? 0,
     };

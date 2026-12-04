@@ -52,15 +52,23 @@ function normalizeName(value: string) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/\s+/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
 
 export function customerBenefit(name: string | null | undefined): CustomerBenefit | null {
   const text = normalizeName(name ?? "");
-  if (text === "cliente interno") return "INTERNO";
-  if (text === "juliana cunha silva") return "JULIANA";
+  if (text === "cliente interno" || text.startsWith("cliente interno ") || text === "interno") return "INTERNO";
+  if (text === "juliana cunha silva" || text.startsWith("juliana cunha silva ")) return "JULIANA";
   return null;
+}
+
+export function discountFromOfferPrice(shelfCents: number, offerCents: number, mode: DiscountMode) {
+  const shelf = Math.max(0, Math.round(shelfCents));
+  const offer = Math.max(0, Math.min(shelf, Math.round(offerCents)));
+  if (mode === "VALOR") return Math.max(0, shelf - offer);
+  if (shelf <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((1 - offer / shelf) * 100)));
 }
 
 export function unitAfterDiscount(shelfCents: number, mode: DiscountMode, amount: number) {

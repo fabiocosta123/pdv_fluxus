@@ -1,7 +1,7 @@
 import { LedgerEntryType, PaymentMethod, SaleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chargeCustomerWallet } from "@/modules/customers/service";
-import { calendarDay, quoteSale } from "@/modules/promotions/pricing";
+import { calendarDay, customerBenefit, quoteSale } from "@/modules/promotions/pricing";
 import { activeOffers } from "@/modules/promotions/service";
 import { AppError } from "@/modules/shared/errors";
 import { parse } from "@/modules/shared/validation";
@@ -104,9 +104,10 @@ export async function createSale(input: unknown) {
     }
 
     const offers = await activeOffers(tx, calendarDay());
+    const internal = customerBenefit(customerName) === "INTERNO";
     const quote = quoteSale({ lines: drafts, offers, customerName });
     const lines = quote.lines;
-    const total = quote.total;
+    const total = internal ? 0 : quote.total;
 
     const settled =
       total === 0
@@ -154,7 +155,7 @@ export async function createSale(input: unknown) {
       },
     });
 
-    if (walletTotal > 0 && data.customerId) {
+    if (walletTotal > 0 && data.customerId && !internal) {
       await chargeCustomerWallet(tx, {
         customerId: data.customerId,
         amount: walletTotal,
