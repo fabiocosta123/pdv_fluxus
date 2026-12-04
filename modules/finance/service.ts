@@ -87,26 +87,53 @@ type ExpenseRow = {
   description: string;
   category: string;
   amount: number;
+  paidAmount: number;
   dueDate: Date;
   status: "PENDING" | "PAID";
   method: PaymentMethod | null;
   paidAt: Date | null;
   note: string | null;
+  recurrence: string | null;
+  recurrenceIndex: number | null;
+  recurrenceTotal: number | null;
 };
 
+function remainingOf(expense: { amount: number; paidAmount: number }) {
+  return Math.max(expense.amount - expense.paidAmount, 0);
+}
+
 function toExpense(expense: ExpenseRow): FinanceExpense {
+  const recurrence = expense.recurrence === "MONTHLY" || expense.recurrence === "DAILY" ? expense.recurrence : null;
   return {
     id: expense.id,
     description: expense.description,
     category: expense.category,
     categoryLabel: expenseCategoryLabel(expense.category),
     amount: expense.amount,
+    paidAmount: expense.paidAmount,
+    remaining: remainingOf(expense),
     dueDate: dateOnly(expense.dueDate),
     status: expense.status,
     method: expense.method ? paymentMethodLabel(expense.method) : null,
     paidAt: expense.paidAt?.toISOString() ?? null,
     note: expense.note,
+    recurrence,
+    recurrenceIndex: expense.recurrenceIndex,
+    recurrenceTotal: expense.recurrenceTotal,
   };
+}
+
+function shiftDue(iso: string, kind: "NONE" | "MONTHLY" | "DAILY", step: number) {
+  if (step === 0 || kind === "NONE") return iso;
+  if (kind === "DAILY") return addCalendarDays(iso, step);
+  const [year, month, day] = iso.split("-").map(Number);
+  const cursor = new Date(Date.UTC(year, month - 1 + step, 1));
+  const last = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 0)).getUTCDate();
+  const clamped = Math.min(day, last);
+  const nextYear = cursor.getUTCFullYear();
+  const nextMonth = String(cursor.getUTCMonth() + 1).padStart(2, "0");
+  const nextDay = String(clamped).padStart(2, "0");
+  return `${nextYear}-${nextMonth}-${nextDay}`;
 }
 
 
@@ -134,9 +161,21 @@ function tightest(days: FinanceDueDay[]) {
   }, null);
 }
 
-async function settle(
+export async function settleExpenseBalance(
   tx: Prisma.TransactionClient,
   expenseId: string,
+  methodInput: string,
+) {
+  const expense = await tx.expense.findUnique({ where: { id: expenseId } });
+  if (!expense || expense.status === ExpenseStatus.PAID || remainingOf(expense) <= 0) return false;
+  await registerPayment(tx, expenseId, remainingOf(expense), methodInput);
+  return true;
+}
+
+async function registerPayment(
+  tx: Prisma.TransactionClient,
+  expenseId: string,
+  amount: number,
   methodInput: string,
 ) {
   const expense = await tx.expense.findUnique({ where: { id: expenseId } });
@@ -150,12 +189,22 @@ async function settle(
     throw new AppError("Despesa não se paga em carteira", 400);
   }
 
+  const remaining = remainingOf(expense);
+  if (amount > remaining) throw new AppError("O valor passa do que falta", 400);
+
+  const paidAt = new Date();
+  await tx.expensePayment.create({
+    data: { expenseId, amount, method, paidAt },
+  });
+
+  const paidAmount = expense.paidAmount + amount;
   return tx.expense.update({
     where: { id: expenseId },
     data: {
-      status: ExpenseStatus.PAID,
+      paidAmount,
+      status: paidAmount >= expense.amount ? ExpenseStatus.PAID : ExpenseStatus.PENDING,
       method,
-      paidAt: new Date(),
+      paidAt,
     },
   });
 }
@@ -171,9 +220,8 @@ export async function getFinanceSummary(fromInput?: string | null, toInput?: str
   const { start, end } = periodBounds(data.from, data.to);
   const month = monthWindow(today);
   const monthPeriod = periodBounds(month.from, today);
-  const monthEndDate = new Date(`${month.to}T00:00:00.000Z`);
 
-  const [payments, receipts, walletPayments, paidInPeriod, pendingExpenses, debtors, supplies, monthSales, openBills, paidBills] =
+  const [payments, receipts, walletPayments, paidInPeriod, pendingExpenses, debtors, supplies, monthSales, paidBills] =
     await Promise.all([
     prisma.payment.findMany({
       where: {
@@ -204,13 +252,13 @@ export async function getFinanceSummary(fromInput?: string | null, toInput?: str
       },
       select: { value: true },
     }),
-    prisma.expense.aggregate({
-      where: { status: ExpenseStatus.PAID, paidAt: { gte: start, lte: end } },
+    prisma.expensePayment.aggregate({
+      where: { paidAt: { gte: start, lte: end } },
       _sum: { amount: true },
     }),
     prisma.expense.findMany({
       where: { status: ExpenseStatus.PENDING },
-      select: { amount: true, dueDate: true },
+      select: { amount: true, paidAmount: true, dueDate: true },
     }),
     prisma.customer.aggregate({
       where: { currentDebt: { gt: 0 } },
@@ -222,15 +270,8 @@ export async function getFinanceSummary(fromInput?: string | null, toInput?: str
       _sum: { amount: true },
     }),
     salesResult(monthPeriod.start, monthPeriod.end),
-    prisma.expense.aggregate({
-      where: { status: ExpenseStatus.PENDING, dueDate: { lte: monthEndDate } },
-      _sum: { amount: true },
-    }),
-    prisma.expense.aggregate({
-      where: {
-        status: ExpenseStatus.PAID,
-        paidAt: { gte: monthPeriod.start, lte: monthPeriod.end },
-      },
+    prisma.expensePayment.aggregate({
+      where: { paidAt: { gte: monthPeriod.start, lte: monthPeriod.end } },
       _sum: { amount: true },
     }),
   ]);
@@ -244,7 +285,10 @@ export async function getFinanceSummary(fromInput?: string | null, toInput?: str
   const inflowTotal = Object.values(inflowByMethod).reduce((sum, value) => sum + value, 0);
   const supplyTotal = supplies._sum.amount ?? 0;
 
-  const days = dueDays(pendingExpenses);
+  const openBills = pendingExpenses
+    .filter((expense) => dateOnly(expense.dueDate) <= month.to)
+    .reduce((sum, expense) => sum + remainingOf(expense), 0);
+  const days = dueDays(pendingExpenses.map((expense) => ({ dueDate: expense.dueDate, amount: remainingOf(expense) })));
   const overdue = days.filter((day) => day.date < today);
   const length = spanDays(data.from, data.to);
   const previousTo = addCalendarDays(data.from, -1);
@@ -267,7 +311,7 @@ export async function getFinanceSummary(fromInput?: string | null, toInput?: str
     expensePaid: paidInPeriod._sum.amount ?? 0,
     receivablesTotal: debtors._sum.currentDebt ?? 0,
     receivablesCount: debtors._count._all,
-    payablesTotal: pendingExpenses.reduce((sum, expense) => sum + expense.amount, 0),
+    payablesTotal: pendingExpenses.reduce((sum, expense) => sum + remainingOf(expense), 0),
     payablesCount: pendingExpenses.length,
     overdueTotal: overdue.reduce((sum, day) => sum + day.amount, 0),
     overdueCount: overdue.reduce((sum, day) => sum + day.count, 0),
@@ -279,7 +323,7 @@ export async function getFinanceSummary(fromInput?: string | null, toInput?: str
     monthOutlook: {
       salesSoFar: monthSales.salesTotal,
       profitSoFar: monthSales.profit,
-      bills: (openBills._sum.amount ?? 0) + (paidBills._sum.amount ?? 0),
+      bills: openBills + (paidBills._sum.amount ?? 0),
       elapsedDays: month.elapsedDays,
       daysInMonth: month.daysInMonth,
     },
@@ -363,29 +407,54 @@ export async function settleReceivable(customerId: string, input: unknown, userI
 
 export async function createExpense(input: unknown) {
   const data = parse(createExpenseSchema, input);
+  const kind = data.recurrence ?? "NONE";
+  const total = kind === "NONE" ? 1 : data.occurrences ?? 1;
+  const group = total > 1 ? crypto.randomUUID() : null;
 
   return prisma.$transaction(async (tx) => {
-    const expense = await tx.expense.create({
-      data: {
-        description: data.description,
-        category: data.category,
-        amount: data.amount,
-        dueDate: new Date(`${data.dueDate}T00:00:00.000Z`),
-        note: data.note || null,
-      },
-    });
-
-    const saved = data.payNow && data.method
-      ? await settle(tx, expense.id, data.method)
-      : expense;
-
-    return toExpense(saved);
+    let first: Awaited<ReturnType<typeof tx.expense.create>> | null = null;
+    for (let index = 0; index < total; index += 1) {
+      const due = shiftDue(data.dueDate, kind, index);
+      const payThis = Boolean(data.payNow && data.method && index === 0);
+      const method = payThis ? mapPaymentMethod(data.method!) : null;
+      const paidAt = payThis ? new Date() : null;
+      const expense = await tx.expense.create({
+        data: {
+          description: data.description,
+          category: data.category,
+          amount: data.amount,
+          dueDate: new Date(`${due}T00:00:00.000Z`),
+          note: data.note || null,
+          paidAmount: payThis ? data.amount : 0,
+          status: payThis ? ExpenseStatus.PAID : ExpenseStatus.PENDING,
+          method,
+          paidAt,
+          recurrence: kind === "NONE" ? null : kind,
+          recurrenceGroup: group,
+          recurrenceIndex: kind === "NONE" ? null : index + 1,
+          recurrenceTotal: kind === "NONE" ? null : total,
+        },
+      });
+      if (payThis && method && paidAt) {
+        await tx.expensePayment.create({
+          data: { expenseId: expense.id, amount: data.amount, method, paidAt },
+        });
+      }
+      first ??= expense;
+    }
+    if (!first) throw new AppError("Não foi possível lançar a despesa", 500);
+    return toExpense(first);
   });
 }
 
 export async function payExpense(id: string, input: unknown) {
   const data = parse(payExpenseSchema, input);
-  const saved = await prisma.$transaction((tx) => settle(tx, id, data.method));
+  const saved = await prisma.$transaction(async (tx) => {
+    const expense = await tx.expense.findUnique({ where: { id } });
+    if (!expense) throw new AppError("Despesa não encontrada", 404);
+    const amount = data.amount ?? remainingOf(expense);
+    return registerPayment(tx, id, amount, data.method);
+  });
   return toExpense(saved);
 }
 

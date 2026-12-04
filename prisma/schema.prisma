@@ -85,6 +85,7 @@ model Product {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   saleItems SaleItem[]
+  purchaseOrderItems PurchaseOrderItem[]
 }
 
 model Sale {
@@ -213,14 +214,70 @@ model Expense {
   method           PaymentMethod?
   paidAt           DateTime?
   note             String?
+  paidAmount       Int             @default(0)
+  recurrence       String?
+  recurrenceGroup  String?
+  recurrenceIndex  Int?
+  recurrenceTotal  Int?
   cashierSessionId String?
   cashierSession   CashierSession? @relation(fields: [cashierSessionId], references: [id], onDelete: SetNull)
+  purchaseOrder    PurchaseOrder?
+  payments         ExpensePayment[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
   @@index([status, dueDate])
   @@index([paidAt])
   @@index([cashierSessionId])
+  @@index([recurrenceGroup])
+}
+
+model ExpensePayment {
+  id        String        @id @default(cuid())
+  expenseId String
+  expense   Expense       @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  amount    Int
+  method    PaymentMethod
+  paidAt    DateTime      @default(now())
+
+  @@index([expenseId])
+  @@index([paidAt])
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  supplierName String
+  sellerName   String
+  dueDate      DateTime            @db.Date
+  deliveryDate DateTime            @db.Date
+  paid         Boolean             @default(false)
+  total        Int
+  receivedAt   DateTime?
+  expenseId    String?             @unique
+  expense      Expense?            @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+  items        PurchaseOrderItem[]
+
+  @@index([createdAt])
+}
+
+model PurchaseOrderItem {
+  id             String        @id @default(cuid())
+  orderId        String
+  order          PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  name           String
+  unit           String
+  quantity       Decimal       @db.Decimal(10, 3)
+  unitCost       Int
+  suggestedPrice Int
+  priceGroup     String?
+  lineTotal      Int
+  salePrice      Int           @default(0)
+
+  @@index([orderId])
+  @@index([productId])
 }
 
 model StoreSettings {

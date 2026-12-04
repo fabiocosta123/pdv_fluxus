@@ -4,11 +4,16 @@ export type FinanceExpense = {
   category: string;
   categoryLabel: string;
   amount: number;
+  paidAmount: number;
+  remaining: number;
   dueDate: string;
   status: "PENDING" | "PAID";
   method: string | null;
   paidAt: string | null;
   note: string | null;
+  recurrence: "MONTHLY" | "DAILY" | null;
+  recurrenceIndex: number | null;
+  recurrenceTotal: number | null;
 };
 
 export type FinanceReceivable = {

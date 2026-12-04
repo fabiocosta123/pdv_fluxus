@@ -16,6 +16,7 @@ import {
   Printer,
   TrendingUp,
   ArrowLeftRight,
+  PackageCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { money } from "@/app/finance/format";
@@ -106,6 +107,12 @@ export default function InventoryPage() {
             className="bg-white text-gray-700 border border-gray-200 px-5 py-3 rounded-xl text-xs font-black hover:bg-gray-50 active:scale-95 transition-all flex items-center gap-2 uppercase tracking-tighter"
           >
             <ArrowLeftRight size={18} /> Entrada / Saída
+          </Link>
+          <Link
+            href="/inventory/receipts"
+            className="bg-white text-gray-700 border border-gray-200 px-5 py-3 rounded-xl text-xs font-black hover:bg-gray-50 active:scale-95 transition-all flex items-center gap-2 uppercase tracking-tighter"
+          >
+            <PackageCheck size={18} /> Recebimentos
           </Link>
           <Link
             href="/inventory/labels"

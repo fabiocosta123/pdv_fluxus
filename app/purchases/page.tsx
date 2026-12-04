@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, ClipboardList, Download } from "lucide-react";
 import { money, showDate } from "@/app/finance/format";
 import { downloadPurchaseList } from "@/modules/purchases/list-pdf";
 import type { PurchaseSuggestion, PurchaseSupplier } from "@/modules/purchases/service";
@@ -166,13 +166,22 @@ export default function PurchasesPage() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={download}
-          className="bg-white border border-gray-200 text-gray-800 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-tighter flex items-center gap-2"
-        >
-          <Download size={18} /> Baixar
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => router.push("/purchases/order")}
+            className="bg-gray-900 text-white px-5 py-3 rounded-xl text-xs font-black uppercase tracking-tighter flex items-center gap-2"
+          >
+            <ClipboardList size={18} /> Pedido
+          </button>
+          <button
+            type="button"
+            onClick={download}
+            className="bg-white border border-gray-200 text-gray-800 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-tighter flex items-center gap-2"
+          >
+            <Download size={18} /> Baixar
+          </button>
+        </div>
       </header>
 
       <main className="max-w-5xl mx-auto p-6 space-y-4">

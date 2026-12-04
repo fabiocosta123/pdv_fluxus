@@ -18,11 +18,23 @@ export const createExpenseSchema = z
     note: z.string().trim().max(200).optional(),
     payNow: z.boolean().optional(),
     method: payMethod.optional(),
+    recurrence: z.enum(["NONE", "MONTHLY", "DAILY"]).optional().default("NONE"),
+    occurrences: z.number().int().optional(),
   })
-  .refine((data) => !data.payNow || Boolean(data.method), "Informe como a despesa foi paga");
+  .refine((data) => !data.payNow || Boolean(data.method), "Informe como a despesa foi paga")
+  .refine((data) => data.recurrence === "NONE" || data.recurrence == null || data.occurrences != null, "Informe por quanto tempo a conta se repete")
+  .refine(
+    (data) => data.recurrence !== "MONTHLY" || (data.occurrences != null && data.occurrences >= 2 && data.occurrences <= 36),
+    "A recorrência mensal vai de 2 a 36 meses",
+  )
+  .refine(
+    (data) => data.recurrence !== "DAILY" || (data.occurrences != null && data.occurrences >= 2 && data.occurrences <= 366),
+    "A recorrência diária vai de 2 a 366 dias",
+  );
 
 export const payExpenseSchema = z.object({
   method: payMethod,
+  amount: z.number().int().positive("Informe o valor da baixa").optional(),
 });
 
 export const financePeriodSchema = z.object({
