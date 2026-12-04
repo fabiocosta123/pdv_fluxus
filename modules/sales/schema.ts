@@ -16,7 +16,7 @@ export const createSaleSchema = z.object({
         value: z.number().positive("Valor do pagamento deve ser maior que zero"),
       }),
     )
-    .min(1, "Nenhum pagamento informado"),
+    .default([]),
   customerId: z.string().min(1).nullable().optional(),
 });
 

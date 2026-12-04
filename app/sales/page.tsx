@@ -47,6 +47,7 @@ type SaleDetail = {
   id: string;
   status: "COMPLETED" | "CANCELED";
   total: number;
+  discount?: number;
   totalPaid: number;
   change: number;
   createdAt: string;
@@ -57,6 +58,7 @@ type SaleDetail = {
     quantity: number;
     priceAtSale: number;
     subtotal: number;
+    discount?: number;
   }[];
   payments: { method: string; value: number }[];
 };
@@ -730,6 +732,7 @@ export default function SalesPage() {
             ? {
                 id: receipt.id,
                 total: receipt.total,
+                discount: receipt.discount,
                 createdAt: receipt.createdAt,
                 change: receipt.change,
                 status: receipt.status,

@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   KeyRound,
+  BadgePercent,
 } from "lucide-react";
 import { useAuth } from "./components/AccessGate";
 import { canAccessPath } from "@/modules/auth/access";
@@ -62,6 +63,17 @@ export default function HomePage() {
                 color: "bg-amber-600",
                 path: "/management",
               },
+              ...(canAccessPath(user.role, "/promotions")
+                ? [
+                    {
+                      title: "Promoção",
+                      description: "Ofertas e campanhas por período",
+                      icon: <BadgePercent className="w-8 h-8" />,
+                      color: "bg-rose-600",
+                      path: "/promotions",
+                    },
+                  ]
+                : []),
             ]
           : []),
         ...allowed.filter((item) => item.path === "/account/password"),

@@ -7,6 +7,7 @@ interface CartItem {
   quantity: number;
   subtotal: number;
   stock: number;
+  discount?: number;
 }
 
 export const CartTable = ({
@@ -86,6 +87,12 @@ function CartRow({
       <td className="w-1/2 overflow-hidden px-2 py-4">
         <div className="flex flex-col truncate">
           <span className="truncate uppercase text-blue-900">{item.name}</span>
+          {(item.discount ?? 0) > 0 && (
+            <span className="mt-1 text-[10px] font-bold normal-case text-rose-600">
+              Desconto no item de{" "}
+              {((item.discount ?? 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+            </span>
+          )}
           {item.quantity > item.stock && (
             <span className="mt-1 flex items-center gap-1 text-[10px] font-bold text-red-500">
               <AlertTriangle size={12} /> ESTOQUE: {item.stock}

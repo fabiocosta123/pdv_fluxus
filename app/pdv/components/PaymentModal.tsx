@@ -13,6 +13,7 @@ interface PaymentModalProps {
   paymentInputValue: number;
   customer: CustomerRecord | null;
   setCustomer: (customer: CustomerRecord | null) => void;
+  note?: string | null;
   setPaymentInputValue: (val: number) => void;
   onClose: () => void;
   handleAddPayment: (method: string, amount: number) => void;
@@ -31,6 +32,7 @@ export const PaymentModal = ({
   onFinalize,
   customer,
   setCustomer,
+  note,
 }: PaymentModalProps) => {
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<CustomerRecord[]>([]);
@@ -239,6 +241,7 @@ export const PaymentModal = ({
                 {formatCurrency(total)}
               </span>
             </div>
+            {note && <p className="text-xs font-bold text-rose-700">{note}</p>}
 
             <div className="bg-blue-50 p-3 rounded-xl border-2 border-blue-200">
               <p className="text-[10px] font-bold text-blue-500 uppercase mb-1">Valor a Receber</p>

@@ -13,6 +13,7 @@ const migrations = [
   "20261204140000_add_purchase_order",
   "20261204153000_partial_pay_recurrence_sale_price",
   "20261204162000_purchase_order_received",
+  "20261204170000_promotions_and_sale_discount",
 ];
 
 function redact(value) {

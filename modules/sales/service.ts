@@ -1,14 +1,12 @@
 import { LedgerEntryType, PaymentMethod, SaleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chargeCustomerWallet } from "@/modules/customers/service";
+import { calendarDay, quoteSale } from "@/modules/promotions/pricing";
+import { activeOffers } from "@/modules/promotions/service";
 import { AppError } from "@/modules/shared/errors";
 import { parse } from "@/modules/shared/validation";
 import { mapPaymentMethod, paymentMethodLabel } from "./payment-method";
 import { createSaleSchema, saleHistorySchema, updateSaleSchema } from "./schema";
-
-function lineSubtotal(priceCents: number, quantity: number) {
-  return Math.round(priceCents * quantity);
-}
 
 function settlePayments(
   payments: { method: PaymentMethod; value: number }[],
@@ -48,12 +46,11 @@ export async function createSale(input: unknown) {
   }
 
   return prisma.$transaction(async (tx) => {
-    const lines: {
+    const drafts: {
       productId: string;
       name: string;
+      shelfPrice: number;
       quantity: number;
-      priceAtSale: number;
-      subtotal: number;
     }[] = [];
 
     for (const [productId, quantity] of quantities) {
@@ -80,23 +77,50 @@ export async function createSale(input: unknown) {
         throw new AppError("Produto não encontrado ou inativo", 404);
       }
 
-      lines.push({
+      drafts.push({
         productId: product.id,
         name: product.name,
+        shelfPrice: product.price,
         quantity,
-        priceAtSale: product.price,
-        subtotal: lineSubtotal(product.price, quantity),
       });
     }
 
-    const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
-    const settled = settlePayments(
-      data.payments.map((payment) => ({
-        method: mapPaymentMethod(payment.method),
-        value: payment.value,
-      })),
-      total,
-    );
+    const session = await tx.cashierSession.findFirst({
+      where: { status: "OPEN" },
+      select: { id: true },
+    });
+    if (!session) {
+      throw new AppError("Caixa fechado. Abra o caixa antes de vender.", 409);
+    }
+
+    let customerName: string | null = null;
+    if (data.customerId) {
+      const customer = await tx.customer.findUnique({
+        where: { id: data.customerId },
+        select: { id: true, name: true },
+      });
+      if (!customer) throw new AppError("Cliente não encontrado", 404);
+      customerName = customer.name;
+    }
+
+    const offers = await activeOffers(tx, calendarDay());
+    const quote = quoteSale({ lines: drafts, offers, customerName });
+    const lines = quote.lines;
+    const total = quote.total;
+
+    const settled =
+      total === 0
+        ? { payments: [], totalPaid: 0, walletTotal: 0, change: 0 }
+        : settlePayments(
+            data.payments.map((payment) => ({
+              method: mapPaymentMethod(payment.method),
+              value: payment.value,
+            })),
+            total,
+          );
+    if (total > 0 && data.payments.length === 0) {
+      throw new AppError("Nenhum pagamento informado", 400);
+    }
     if (settled.totalPaid < total) {
       throw new AppError("Pagamento insuficiente", 400);
     }
@@ -110,25 +134,10 @@ export async function createSale(input: unknown) {
       throw new AppError("Selecione um cliente para vender em carteira", 400);
     }
 
-    const session = await tx.cashierSession.findFirst({
-      where: { status: "OPEN" },
-      select: { id: true },
-    });
-    if (!session) {
-      throw new AppError("Caixa fechado. Abra o caixa antes de vender.", 409);
-    }
-
-    if (data.customerId) {
-      const customer = await tx.customer.findUnique({
-        where: { id: data.customerId },
-        select: { id: true },
-      });
-      if (!customer) throw new AppError("Cliente não encontrado", 404);
-    }
-
     const sale = await tx.sale.create({
       data: {
         total,
+        discount: quote.discount,
         totalPaid: totalPaidSettled,
         change,
         status: SaleStatus.COMPLETED,
@@ -154,7 +163,13 @@ export async function createSale(input: unknown) {
       });
     }
 
-    return sale;
+    return {
+      id: sale.id,
+      total,
+      discount: quote.discount,
+      change,
+      items: lines,
+    };
   });
 }
 
@@ -518,6 +533,7 @@ export async function getSale(id: string) {
     id: sale.id,
     status: sale.status,
     total: sale.total,
+    discount: sale.discount,
     totalPaid: sale.totalPaid,
     change: sale.change,
     createdAt: sale.createdAt.toISOString(),
@@ -531,6 +547,7 @@ export async function getSale(id: string) {
       quantity: Number(item.quantity),
       priceAtSale: item.priceAtSale,
       subtotal: item.subtotal,
+      discount: item.discount,
     })),
     payments: sale.payments.map((payment) => ({
       method: paymentMethodLabel(payment.method),
@@ -552,6 +569,7 @@ export async function updateSale(id: string, input: unknown) {
       include: {
         items: true,
         payments: true,
+        customer: { select: { name: true } },
         cashierSession: { select: { status: true } },
       },
     });
@@ -563,18 +581,19 @@ export async function updateSale(id: string, input: unknown) {
     }
 
     const previousQty = new Map<string, number>();
-    const previousPrice = new Map<string, number>();
+    const previousList = new Map<string, number>();
     for (const item of sale.items) {
       previousQty.set(item.productId, (previousQty.get(item.productId) ?? 0) + Number(item.quantity));
-      if (!previousPrice.has(item.productId)) previousPrice.set(item.productId, item.priceAtSale);
+      if (!previousList.has(item.productId)) {
+        previousList.set(item.productId, item.listPrice > 0 ? item.listPrice : item.priceAtSale);
+      }
     }
 
-    const lines: {
+    const drafts: {
       productId: string;
       name: string;
+      shelfPrice: number;
       quantity: number;
-      priceAtSale: number;
-      subtotal: number;
     }[] = [];
 
     for (const [productId, quantity] of requested) {
@@ -587,17 +606,18 @@ export async function updateSale(id: string, input: unknown) {
       if (quantity > previous && !product.isActive) {
         throw new AppError("Produto não encontrado ou inativo", 404);
       }
-      const priceAtSale = previousPrice.get(productId) ?? product.price;
-      lines.push({
+      drafts.push({
         productId,
         name: product.name,
+        shelfPrice: previousList.get(productId) ?? product.price,
         quantity,
-        priceAtSale,
-        subtotal: lineSubtotal(priceAtSale, quantity),
       });
     }
 
-    const total = lines.reduce((sum, line) => sum + line.subtotal, 0);
+    const offers = await activeOffers(tx, calendarDay());
+    const quote = quoteSale({ lines: drafts, offers, customerName: sale.customer?.name });
+    const lines = quote.lines;
+    const total = quote.total;
     if (total > sale.totalPaid) {
       throw new AppError("O novo total passa do valor já pago. Estorne e faça outra venda.", 400);
     }
@@ -625,7 +645,7 @@ export async function updateSale(id: string, input: unknown) {
     });
     const saved = await tx.sale.updateMany({
       where: { id: sale.id, status: SaleStatus.COMPLETED },
-      data: { total, change },
+      data: { total, discount: quote.discount, change },
     });
     if (saved.count !== 1) throw new AppError("Essa venda já foi estornada", 409);
   });

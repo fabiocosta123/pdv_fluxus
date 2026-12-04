@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { formatDocument } from "@/modules/customers/document";
 import { STORE_DEFAULTS } from "@/modules/settings/defaults";
 import type { PrintWidthId, StoreSettings } from "@/modules/settings/types";
@@ -10,6 +11,7 @@ interface ReceiptProps {
     payments: any[];
     createdAt: string;
     change?: number;
+    discount?: number;
     status?: string;
     customer?: {
       name: string;
@@ -82,18 +84,34 @@ export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80
         </thead>
         <tbody className="text-[10px]">
           {lastSale.cart.map((item: any, i: number) => (
-            <tr key={i}>
-              <td className="py-1">{item.name.substring(0, 18)}</td>
-              <td className="py-1 text-center">{item.quantity.toFixed(2)}</td>
-              <td className="py-1 text-right">
-                {(item.subtotal / 100).toFixed(2)}
-              </td>
-            </tr>
+            <Fragment key={i}>
+              <tr>
+                <td className="py-1">{item.name.substring(0, 18)}</td>
+                <td className="py-1 text-center">{item.quantity.toFixed(2)}</td>
+                <td className="py-1 text-right">
+                  {(item.subtotal / 100).toFixed(2)}
+                </td>
+              </tr>
+              {item.discount > 0 && (
+                <tr>
+                  <td colSpan={3} className="pb-1 text-[10px]">
+                    Desconto no item de{" "}
+                    {(item.discount / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
 
       <div className="border-t border-black pt-1 space-y-1">
+        {(lastSale.discount ?? 0) > 0 && (
+          <p className="text-[10px]">
+            Desconto de{" "}
+            {((lastSale.discount ?? 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+          </p>
+        )}
         <div className="flex justify-between font-bold text-sm">
           <span>TOTAL:</span>
           <span>

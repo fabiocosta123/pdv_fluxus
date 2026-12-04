@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { MoneyInput } from "@/app/components/MoneyInput";
 import { money, showDate } from "@/app/finance/format";
-import { priceGroup } from "@/modules/catalog/margin";
+import { marginPercent, priceGroup } from "@/modules/catalog/margin";
 import { normalizeUnit } from "@/modules/catalog/units";
 import { quoteLine } from "@/modules/purchases/order-line";
 
@@ -413,18 +413,25 @@ export default function PurchaseOrderPage() {
                         {line.groupLabel} · margem {line.margin}%
                       </p>
                     </div>
-                    <label className="text-[10px] font-black uppercase text-gray-400">
-                      Preço de venda
-                      <MoneyInput
-                        value={line.salePrice}
-                        onChange={(salePrice) =>
-                          setLines((current) =>
-                            current.map((item) => (item.productId === line.productId ? { ...item, salePrice } : item)),
-                          )
-                        }
-                        className="mt-1 block w-full rounded-xl border px-3 py-2 text-sm font-bold text-gray-800"
-                      />
-                    </label>
+                    <div>
+                      <label className="text-[10px] font-black uppercase text-gray-400">
+                        Preço de venda
+                        <MoneyInput
+                          value={line.salePrice}
+                          onChange={(salePrice) =>
+                            setLines((current) =>
+                              current.map((item) => (item.productId === line.productId ? { ...item, salePrice } : item)),
+                            )
+                          }
+                          className="mt-1 block w-full rounded-xl border px-3 py-2 text-sm font-bold text-gray-800"
+                        />
+                      </label>
+                      <p className="mt-1 text-[10px] text-gray-500">
+                        {marginPercent(line.unitCost, line.salePrice) == null
+                          ? "margem —"
+                          : `margem ${marginPercent(line.unitCost, line.salePrice)}%`}
+                      </p>
+                    </div>
                   </div>
                   <p className="text-right text-sm font-black text-gray-700">Linha {money(line.lineTotal)}</p>
                 </article>

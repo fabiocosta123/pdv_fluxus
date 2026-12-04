@@ -176,6 +176,12 @@ export function priceFromMargin(costCents: number, marginPercent: number) {
   return Math.round(costCents / (1 - marginPercent / 100));
 }
 
+export function marginPercent(costCents: number, priceCents: number) {
+  if (!Number.isFinite(priceCents) || priceCents <= 0) return null;
+  const cost = Number.isFinite(costCents) ? costCents : 0;
+  return Math.round((1 - cost / priceCents) * 100);
+}
+
 export function suggestProduct(name: string, costCents: number, groupId?: string) {
   const group = priceGroup(groupId ?? classifyProduct(name));
   const price = priceFromMargin(costCents, group.margin);

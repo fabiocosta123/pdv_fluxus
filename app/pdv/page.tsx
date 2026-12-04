@@ -27,6 +27,7 @@ import {
 } from "./product-lookup";
 import ProductSearch from "../components/ProductSearch";
 import type { CustomerRecord } from "@/modules/customers/types";
+import { customerBenefit, quoteSale, type OfferInput } from "@/modules/promotions/pricing";
 
 
 interface Product {
@@ -100,6 +101,7 @@ export default function PDVPage() {
   const [conferenceKey, setConferenceKey] = useState(0);
 
   const [customer, setCustomer] = useState<CustomerRecord | null>(null);
+  const [offers, setOffers] = useState<OfferInput[]>([]);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const saleQuery = useMemo(() => parseSaleInput(barcode), [barcode]);
@@ -112,8 +114,30 @@ export default function PDVPage() {
   const suggestions = remoteMatches ?? localSuggestions.items;
   const suggestionTotal = remoteMatches?.length ?? localSuggestions.total;
 
-  // Totais calculados
-  const total = cart.reduce((acc, item) => acc + item.subtotal, 0);
+  const quote = useMemo(
+    () =>
+      quoteSale({
+        lines: cart.map((item) => ({
+          productId: item.id,
+          name: item.name,
+          shelfPrice: item.price,
+          quantity: item.quantity,
+        })),
+        offers,
+        customerName: customer?.name,
+      }),
+    [cart, offers, customer],
+  );
+  const total = quote.total;
+  const cartView = cart.map((item) => {
+    const line = quote.lines.find((entry) => entry.productId === item.id);
+    return {
+      ...item,
+      price: line?.priceAtSale ?? item.price,
+      subtotal: line?.subtotal ?? item.subtotal,
+      discount: line?.discount ?? 0,
+    };
+  });
   const totalPaid = payments.reduce((acc, p) => acc + p.value, 0);
   const remaingBalance = Math.max(0, total - totalPaid);
   const change = totalPaid > total ? totalPaid - total : 0;
@@ -150,6 +174,24 @@ export default function PDVPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/promotions/active")
+      .then(async (response) => {
+        if (!response.ok || !active) return;
+        const data = await response.json();
+        if (Array.isArray(data)) setOffers(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (customerBenefit(customer?.name) === "INTERNO") setPayments([]);
+  }, [customer]);
 
   const handleOpenCashier = async (initialValue: number) => {
     try {
@@ -195,7 +237,7 @@ export default function PDVPage() {
 
   // Finaliza venda e manda o cupom para a impressora
   const finalizarVenda = useCallback(async (nextPayments?: { method: string; value: number }[]) => {
-    const salePayments = nextPayments ?? payments;
+    const salePayments = total === 0 ? [] : (nextPayments ?? payments);
     const paid = salePayments.reduce((acc, payment) => acc + payment.value, 0);
     if (paid < total || finishingSale.current) return;
     finishingSale.current = true;
@@ -229,7 +271,14 @@ export default function PDVPage() {
 
       if (response.ok) {
         const data = await response.json();
-        setLastSale({ id: data.id, ...saleData, date: saleDate });
+        setLastSale({
+          id: data.id,
+          ...saleData,
+          cart: Array.isArray(data.items) ? data.items : quote.lines,
+          total: data.total ?? quote.total,
+          discount: data.discount ?? quote.discount,
+          date: saleDate,
+        });
         toast.success("Venda online realizada!", { id: toastId });
         completed = true;
       } else if (response.status >= 500) {
@@ -242,7 +291,14 @@ export default function PDVPage() {
       }
     } catch {
       const vendaOff = handleOfflineSave(saleData);
-      setLastSale({ id: vendaOff.idTemporario, ...saleData, date: saleDate });
+      setLastSale({
+        id: vendaOff.idTemporario,
+        ...saleData,
+        cart: quote.lines,
+        total: quote.total,
+        discount: quote.discount,
+        date: saleDate,
+      });
       toast.warning("Venda salva no notebook (Offline)!", { id: toastId });
       completed = true;
     } finally {
@@ -266,7 +322,7 @@ export default function PDVPage() {
         }, 2000);
       }, 300);
     }
-  }, [cart, payments, total, customer]);
+  }, [cart, payments, total, customer, quote]);
 
   const handleAddPayment = useCallback(
     (method: string, amount: number) => {
@@ -945,7 +1001,7 @@ export default function PDVPage() {
           </div>
 
           {/* Componente extraído */}
-          <CartTable cart={cart} removeFromCart={removeFromCart} activeId={lastLineId} />
+          <CartTable cart={cartView} removeFromCart={removeFromCart} activeId={lastLineId} />
         </div>
 
         {/* COLUNA DIREITA: BUSCA E TOTAL */}
@@ -1114,6 +1170,12 @@ export default function PDVPage() {
               <span className="text-xs font-bold uppercase tracking-widest text-blue-200">
                 Total a Pagar
               </span>
+              {quote.discount > 0 && (
+                <span className="text-xs font-bold text-blue-100">
+                  Desconto de{" "}
+                  {(quote.discount / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                </span>
+              )}
               <div className="text-3xl font-black tabular-nums lg:text-5xl">
                 {(total / 100).toLocaleString("pt-BR", {
                   style: "currency",
@@ -1164,6 +1226,13 @@ export default function PDVPage() {
             onFinalize={finalizarVenda}
             customer={customer}
             setCustomer={setCustomer}
+            note={
+              quote.internal
+                ? "Consumo interno. O valor entra zerado e o estoque sai."
+                : quote.discount > 0
+                  ? `Desconto de ${(quote.discount / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+                  : null
+            }
           />
         )}
 
