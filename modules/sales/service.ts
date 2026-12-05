@@ -1,13 +1,30 @@
 import { LedgerEntryType, PaymentMethod, SaleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chargeCustomerWallet } from "@/modules/customers/service";
-import { invalidateCatalogStamp } from "@/modules/catalog/service";
+import { catalogStamp, invalidateCatalogStamp } from "@/modules/catalog/service";
 import { calendarDay, customerBenefit, quoteSale } from "@/modules/promotions/pricing";
 import { activeOffers } from "@/modules/promotions/service";
 import { AppError } from "@/modules/shared/errors";
 import { parse } from "@/modules/shared/validation";
 import { mapPaymentMethod, paymentMethodLabel } from "./payment-method";
 import { createSaleSchema, saleHistorySchema, updateSaleSchema } from "./schema";
+
+async function freshCatalog(productIds: string[]) {
+  const ids = [...new Set(productIds)];
+  const products = ids.length
+    ? await prisma.product.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, stock: true },
+      })
+    : [];
+  return {
+    catalogStamp: await catalogStamp(true),
+    stocks: products.map((product) => ({
+      id: product.id,
+      stock: product.stock.toString(),
+    })),
+  };
+}
 
 function settlePayments(
   payments: { method: PaymentMethod; value: number }[],
@@ -46,7 +63,7 @@ export async function createSale(input: unknown) {
     quantities.set(item.id, (quantities.get(item.id) ?? 0) + item.quantity);
   }
 
-  return prisma.$transaction(async (tx) => {
+  const sale = await prisma.$transaction(async (tx) => {
     const drafts: {
       productId: string;
       name: string;
@@ -174,6 +191,7 @@ export async function createSale(input: unknown) {
       items: lines,
     };
   });
+  return { ...sale, ...(await freshCatalog(sale.items.map((item) => item.productId))) };
 }
 
 export async function listOpenSales() {
@@ -212,7 +230,7 @@ export async function listOpenSales() {
 }
 
 export async function cancelSale(id: string) {
-  return prisma.$transaction(async (tx) => {
+  const canceled = await prisma.$transaction(async (tx) => {
     const sale = await tx.sale.findUnique({
       where: { id },
       include: {
@@ -277,8 +295,14 @@ export async function cancelSale(id: string) {
       });
     }
 
-    return { id: sale.id, status: SaleStatus.CANCELED };
+    return {
+      id: sale.id,
+      status: SaleStatus.CANCELED,
+      productIds: sale.items.map((item) => item.productId),
+    };
   });
+  const { productIds, ...sale } = canceled;
+  return { ...sale, ...(await freshCatalog(productIds)) };
 }
 
 const STORE_TIMEZONE = "America/Sao_Paulo";
@@ -567,7 +591,7 @@ export async function updateSale(id: string, input: unknown) {
     requested.set(item.productId, (requested.get(item.productId) ?? 0) + item.quantity);
   }
 
-  return prisma.$transaction(async (tx) => {
+  const changedIds = await prisma.$transaction(async (tx) => {
     const sale = await tx.sale.findUnique({
       where: { id },
       include: {
@@ -653,7 +677,8 @@ export async function updateSale(id: string, input: unknown) {
     });
     if (saved.count !== 1) throw new AppError("Essa venda já foi estornada", 409);
     invalidateCatalogStamp();
+    return [...productIds];
   });
 
-  return getSale(id);
+  return { ...(await getSale(id)), ...(await freshCatalog(changedIds)) };
 }

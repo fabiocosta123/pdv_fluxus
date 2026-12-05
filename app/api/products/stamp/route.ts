@@ -6,7 +6,7 @@ import { catalogStamp } from "@/modules/catalog/service";
 export async function GET(request: Request) {
   try {
     await allow(request, "pos");
-    return NextResponse.json({ stamp: await catalogStamp() });
+    return NextResponse.json({ stamp: await catalogStamp(true) });
   } catch (error) {
     return fail(error);
   }

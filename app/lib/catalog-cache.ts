@@ -38,6 +38,27 @@ export async function loadCatalog<T>(): Promise<{ ok: true; data: T[] } | { ok: 
   }
 }
 
+export function rememberCatalogStocks(
+  stocks: { id: string; stock: number | string }[],
+  stamp: string,
+) {
+  if (!stamp || stocks.length === 0) return null;
+  const products = readCachedCatalog<{ id: string; stock?: number | string }>();
+  if (products.length === 0) return null;
+  const nextStock = new Map(stocks.map((item) => [item.id, item.stock]));
+  let applied = 0;
+  const next = products.map((product) => {
+    const stock = nextStock.get(product.id);
+    if (stock === undefined) return product;
+    applied += 1;
+    return { ...product, stock };
+  });
+  if (applied !== nextStock.size) return null;
+  localStorage.setItem(LIST_KEY, JSON.stringify(next));
+  localStorage.setItem(STAMP_KEY, stamp);
+  return next;
+}
+
 export function adjustCachedStock(sold: { productId: string; quantity: number }[]) {
   if (sold.length === 0) return null;
   const products = readCachedCatalog<{ id: string; stock?: number | string }>();

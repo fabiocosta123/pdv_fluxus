@@ -7,7 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { ReceiptPageStyle, SaleReceipt } from "@/app/components/SaleReceipt";
 import { money } from "@/app/finance/format";
 import { STORE_DEFAULTS } from "@/modules/settings/defaults";
-import { loadCatalog } from "@/app/lib/catalog-cache";
+import { loadCatalog, rememberCatalogStocks } from "@/app/lib/catalog-cache";
 import { loadStoreSettings } from "@/app/lib/store-settings";
 import type { StoreSettings } from "@/modules/settings/types";
 
@@ -307,6 +307,9 @@ export default function SalesPage() {
       toast.error(data.error || "Não foi possível salvar a venda");
       return;
     }
+    if (typeof data.catalogStamp === "string") {
+      rememberCatalogStocks(Array.isArray(data.stocks) ? data.stocks : [], data.catalogStamp);
+    }
     toast.success("Venda atualizada. O troco foi recalculado.");
     setEditing(null);
     void load({ from, to, fromTime, toTime, product });
@@ -322,6 +325,9 @@ export default function SalesPage() {
     if (!response.ok) {
       toast.error(data.error || "Não foi possível estornar a venda");
       return;
+    }
+    if (typeof data.catalogStamp === "string") {
+      rememberCatalogStocks(Array.isArray(data.stocks) ? data.stocks : [], data.catalogStamp);
     }
     toast.success("Venda estornada. O estoque voltou e o caixa deixou de contar essa venda.");
     setVoiding(null);

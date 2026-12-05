@@ -28,7 +28,7 @@ import {
 import ProductSearch from "../components/ProductSearch";
 import type { CustomerRecord } from "@/modules/customers/types";
 import { customerBenefit, quoteSale, type OfferInput } from "@/modules/promotions/pricing";
-import { adjustCachedStock, loadCatalog, readCachedCatalog } from "@/app/lib/catalog-cache";
+import { adjustCachedStock, loadCatalog, readCachedCatalog, rememberCatalogStocks } from "@/app/lib/catalog-cache";
 import { loadStoreSettings } from "@/app/lib/store-settings";
 
 
@@ -261,6 +261,7 @@ export default function PDVPage() {
     };
 
     let completed = false;
+    let serverCatalog: { catalogStamp?: string; stocks?: { id: string; stock: number | string }[] } | null = null;
 
     try {
       const response = await fetch("/api/sales", {
@@ -271,6 +272,7 @@ export default function PDVPage() {
 
       if (response.ok) {
         const data = await response.json();
+        serverCatalog = data;
         setLastSale({
           id: data.id,
           ...saleData,
@@ -306,9 +308,14 @@ export default function PDVPage() {
         finishingSale.current = false;
         return;
       }
-      const nextCatalog = adjustCachedStock(
-        quote.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
-      );
+      const remembered = serverCatalog?.catalogStamp
+        ? rememberCatalogStocks(serverCatalog.stocks ?? [], serverCatalog.catalogStamp)
+        : null;
+      const nextCatalog =
+        remembered ??
+        adjustCachedStock(
+          quote.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+        );
       if (nextCatalog) setCatalog(nextCatalog as Product[]);
       // delay para o React renderizar o conteúdo do cupom escondido
       setTimeout(() => {
@@ -588,6 +595,8 @@ export default function PDVPage() {
 
     console.log(`Sincronizando ${queue.length} vendas...`);
     const remainingSales = [];
+    const syncedStocks = new Map<string, number | string>();
+    let syncedStamp = "";
 
     for (const sale of queue) {
       try {
@@ -598,9 +607,21 @@ export default function PDVPage() {
         });
 
         if (!response.ok) throw new Error();
+        const data = await response.json().catch(() => ({}));
+        if (Array.isArray(data.stocks)) {
+          for (const item of data.stocks) {
+            if (item && typeof item.id === "string") syncedStocks.set(item.id, item.stock);
+          }
+        }
+        if (typeof data.catalogStamp === "string") syncedStamp = data.catalogStamp;
       } catch (error) {
         remainingSales.push(sale);
       }
+    }
+
+    if (remainingSales.length === 0 && syncedStamp) {
+      const nextCatalog = rememberCatalogStocks([...syncedStocks].map(([id, stock]) => ({ id, stock })), syncedStamp);
+      if (nextCatalog) setCatalog(nextCatalog as Product[]);
     }
 
     localStorage.setItem("offlineSales", JSON.stringify(remainingSales));
