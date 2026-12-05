@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Printer, Store } from "lucide-react";
+import { loadStoreSettings } from "@/app/lib/store-settings";
 import { STORE_DEFAULTS } from "@/modules/settings/defaults";
 import type { StoreSettings } from "@/modules/settings/types";
 
@@ -13,14 +14,9 @@ export default function SettingsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/settings")
-      .then(async (response) => {
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          toast.error(data.error || "Não foi possível carregar as configurações");
-          return;
-        }
-        if (active) setSettings(data);
+    loadStoreSettings()
+      .then((settings) => {
+        if (active && settings) setSettings(settings);
       })
       .catch(() => toast.error("Não foi possível carregar as configurações"));
     return () => {

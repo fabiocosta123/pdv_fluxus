@@ -1,6 +1,7 @@
 import { LedgerEntryType, PaymentMethod, SaleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chargeCustomerWallet } from "@/modules/customers/service";
+import { invalidateCatalogStamp } from "@/modules/catalog/service";
 import { calendarDay, customerBenefit, quoteSale } from "@/modules/promotions/pricing";
 import { activeOffers } from "@/modules/promotions/service";
 import { AppError } from "@/modules/shared/errors";
@@ -164,6 +165,7 @@ export async function createSale(input: unknown) {
       });
     }
 
+    invalidateCatalogStamp();
     return {
       id: sale.id,
       total,
@@ -242,6 +244,7 @@ export async function cancelSale(id: string) {
         data: { stock: { increment: item.quantity } },
       });
     }
+    invalidateCatalogStamp();
 
     const walletTotal = sale.payments
       .filter((payment) => payment.method === PaymentMethod.WALLET)
@@ -649,6 +652,7 @@ export async function updateSale(id: string, input: unknown) {
       data: { total, discount: quote.discount, change },
     });
     if (saved.count !== 1) throw new AppError("Essa venda já foi estornada", 409);
+    invalidateCatalogStamp();
   });
 
   return getSale(id);

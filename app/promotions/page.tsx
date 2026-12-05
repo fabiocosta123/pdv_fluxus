@@ -7,6 +7,7 @@ import { ArrowLeft, Trash2 } from "lucide-react";
 import { MoneyInput } from "@/app/components/MoneyInput";
 import { money, showDate } from "@/app/finance/format";
 import { marginPercent } from "@/modules/catalog/margin";
+import { loadCatalog } from "@/app/lib/catalog-cache";
 import { discountFromOfferPrice, unitAfterDiscount, type DiscountMode, type OfferKind } from "@/modules/promotions/pricing";
 
 type CatalogProduct = {
@@ -81,13 +82,13 @@ export default function PromotionsPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch("/api/products").then((response) => response.json().then((data) => ({ ok: response.ok, data }))),
+      loadCatalog<CatalogProduct>(),
       fetch("/api/promotions").then((response) => response.json().then((data) => ({ ok: response.ok, data }))),
     ])
       .then(([productResult, promotionResult]) => {
         if (!active) return;
-        if (productResult.ok && Array.isArray(productResult.data)) setProducts(productResult.data);
-        else toast.error(productResult.data?.error || "Não foi possível carregar os produtos");
+        if (productResult.ok) setProducts(productResult.data);
+        else toast.error(productResult.error);
         if (promotionResult.ok && Array.isArray(promotionResult.data)) setPromotions(promotionResult.data);
         else toast.error(promotionResult.data?.error || "Não foi possível carregar as promoções");
       })

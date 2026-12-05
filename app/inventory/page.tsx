@@ -19,6 +19,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { loadCatalog } from "@/app/lib/catalog-cache";
 import { money } from "@/app/finance/format";
 import { suggestProduct } from "@/modules/catalog/margin";
 
@@ -31,9 +32,9 @@ export default function InventoryPage() {
   const fetchInventory = async () => {
     try {
       setLoading(true);
-      const response = await fetch("/api/products");
-      const data = await response.json();
-      setProducts(Array.isArray(data) ? data : []);
+      const result = await loadCatalog<Product>();
+      setProducts(result.ok ? result.data : []);
+      if (!result.ok) toast.error(result.error);
     } catch (error) {
       console.error("Erro:", error);
       setProducts([]);

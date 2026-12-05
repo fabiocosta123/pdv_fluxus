@@ -4,10 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { AppError } from "@/modules/shared/errors";
 import { parse } from "@/modules/shared/validation";
 import { can, type Area } from "./access";
+import { proposeSessionRefresh } from "./refresh";
 import { changePasswordSchema, createUserSchema, loginSchema, setupSchema, updateUserSchema } from "./schema";
+import { readSessionClaims, signSession, type SessionClaims } from "./token";
 import { ROLE_LABELS, type AuthUser } from "./types";
 
 const SESSION_MS = 12 * 60 * 60 * 1000;
+const REVALIDATE_MS = 5 * 60 * 1000;
+const freshUsers = new Map<string, { user: AuthUser; until: number }>();
 
 function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
@@ -39,17 +43,61 @@ function toPublic(user: User): AuthUser {
   };
 }
 
+function rememberUser(key: string, user: AuthUser) {
+  freshUsers.set(key, { user, until: Date.now() + REVALIDATE_MS });
+  return user;
+}
+
+function claimsUser(claims: SessionClaims): AuthUser {
+  return {
+    id: claims.uid,
+    name: claims.name,
+    username: claims.username,
+    role: claims.role,
+    roleLabel: ROLE_LABELS[claims.role],
+    active: true,
+  };
+}
+
+function signedToken(session: { id: string; expiresAt: Date }, user: AuthUser) {
+  const now = Math.floor(Date.now() / 1000);
+  return signSession({
+    sid: session.id,
+    uid: user.id,
+    name: user.name,
+    username: user.username,
+    role: user.role,
+    exp: Math.floor(session.expiresAt.getTime() / 1000),
+    chk: now,
+  });
+}
+
+async function sessionFromToken(token: string) {
+  const claims = readSessionClaims(token);
+  if (claims) {
+    return prisma.authSession.findUnique({
+      where: { id: claims.sid },
+      include: { user: true },
+    });
+  }
+  return prisma.authSession.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { user: true },
+  });
+}
+
 async function openSession(userId: string) {
   const token = randomBytes(32).toString("hex");
-  await prisma.authSession.create({
+  const session = await prisma.authSession.create({
     data: {
       userId,
       tokenHash: hashToken(token),
       expiresAt: new Date(Date.now() + SESSION_MS),
     },
   });
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-  return { token, user: toPublic(user) };
+  const user = toPublic(await prisma.user.findUniqueOrThrow({ where: { id: userId } }));
+  rememberUser(`sid:${session.id}`, user);
+  return { token: signedToken(session, user) ?? token, user };
 }
 
 export async function hasUsers() {
@@ -82,20 +130,38 @@ export async function login(input: unknown) {
 
 export async function logout(token: string | null) {
   if (!token) return;
+  const claims = readSessionClaims(token);
+  if (claims) {
+    freshUsers.delete(`sid:${claims.sid}`);
+    await prisma.authSession.deleteMany({ where: { id: claims.sid } });
+    return;
+  }
+  freshUsers.delete(`raw:${hashToken(token)}`);
   await prisma.authSession.deleteMany({ where: { tokenHash: hashToken(token) } });
 }
 
 export async function userFromToken(token: string | null) {
   if (!token) throw new AppError("Faça login", 401);
-  const session = await prisma.authSession.findUnique({
-    where: { tokenHash: hashToken(token) },
-    include: { user: true },
-  });
+  const claims = readSessionClaims(token);
+  const key = claims ? `sid:${claims.sid}` : `raw:${hashToken(token)}`;
+  const cached = freshUsers.get(key);
+  if (cached && cached.until > Date.now()) return cached.user;
+
+  if (claims && Date.now() - claims.chk * 1000 < REVALIDATE_MS) {
+    return rememberUser(key, claimsUser(claims));
+  }
+
+  const session = await sessionFromToken(token);
   if (!session || session.expiresAt < new Date() || !session.user.active) {
+    freshUsers.delete(key);
     if (session) await prisma.authSession.delete({ where: { id: session.id } }).catch(() => undefined);
     throw new AppError("Faça login", 401);
   }
-  return toPublic(session.user);
+
+  const user = rememberUser(key, toPublic(session.user));
+  const refreshed = signedToken(session, user);
+  if (refreshed && refreshed !== token) proposeSessionRefresh(refreshed);
+  return user;
 }
 
 export async function authorize(token: string | null, area: Area) {
@@ -147,6 +213,9 @@ export async function updateUser(id: string, input: unknown) {
     },
   });
 
+  if (data.password || !nextActive || data.role) {
+    freshUsers.clear();
+  }
   if (data.password || !nextActive) {
     await prisma.authSession.deleteMany({ where: { userId: id } });
   }
@@ -157,10 +226,7 @@ export async function updateUser(id: string, input: unknown) {
 export async function changeOwnPassword(token: string | null, input: unknown) {
   if (!token) throw new AppError("Faça login", 401);
   const data = parse(changePasswordSchema, input);
-  const session = await prisma.authSession.findUnique({
-    where: { tokenHash: hashToken(token) },
-    include: { user: true },
-  });
+  const session = await sessionFromToken(token);
   if (!session || session.expiresAt < new Date() || !session.user.active) {
     throw new AppError("Faça login", 401);
   }

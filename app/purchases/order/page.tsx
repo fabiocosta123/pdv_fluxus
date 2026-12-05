@@ -8,6 +8,7 @@ import { MoneyInput } from "@/app/components/MoneyInput";
 import { money, showDate } from "@/app/finance/format";
 import { marginPercent, priceGroup } from "@/modules/catalog/margin";
 import { normalizeUnit } from "@/modules/catalog/units";
+import { loadCatalog } from "@/app/lib/catalog-cache";
 import { quoteLine } from "@/modules/purchases/order-line";
 
 type CatalogProduct = {
@@ -100,13 +101,13 @@ export default function PurchaseOrderPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch("/api/products").then((response) => response.json().then((data) => ({ ok: response.ok, data }))),
+      loadCatalog<CatalogProduct>(),
       fetch("/api/purchases/orders").then((response) => response.json().then((data) => ({ ok: response.ok, data }))),
     ])
       .then(([productResult, orderResult]) => {
         if (!active) return;
-        if (productResult.ok && Array.isArray(productResult.data)) setProducts(productResult.data);
-        else toast.error(productResult.data?.error || "Não foi possível carregar os produtos");
+        if (productResult.ok) setProducts(productResult.data);
+        else toast.error(productResult.error);
         if (orderResult.ok && Array.isArray(orderResult.data)) setOrders(orderResult.data);
         else toast.error(orderResult.data?.error || "Não foi possível carregar os pedidos");
       })

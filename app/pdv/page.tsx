@@ -28,6 +28,8 @@ import {
 import ProductSearch from "../components/ProductSearch";
 import type { CustomerRecord } from "@/modules/customers/types";
 import { customerBenefit, quoteSale, type OfferInput } from "@/modules/promotions/pricing";
+import { adjustCachedStock, loadCatalog, readCachedCatalog } from "@/app/lib/catalog-cache";
+import { loadStoreSettings } from "@/app/lib/store-settings";
 
 
 interface Product {
@@ -144,10 +146,9 @@ export default function PDVPage() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/settings")
-      .then(async (response) => {
-        if (!response.ok || !active) return;
-        const settings: StoreSettings = await response.json();
+    loadStoreSettings()
+      .then((settings) => {
+        if (!active || !settings) return;
         setStore(settings);
         setPrintSize(settings.printWidth);
       })
@@ -305,6 +306,10 @@ export default function PDVPage() {
         finishingSale.current = false;
         return;
       }
+      const nextCatalog = adjustCachedStock(
+        quote.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      );
+      if (nextCatalog) setCatalog(nextCatalog as Product[]);
       // delay para o React renderizar o conteúdo do cupom escondido
       setTimeout(() => {
         window.print();
@@ -622,26 +627,13 @@ export default function PDVPage() {
 
   // sincroniza venda (roda ao abrir a pagina)
   const syncProductsToLocal = useCallback(async () => {
-    try {
-      const response = await fetch("/api/products");
-      if (response.ok) {
-        const products = await response.json();
-        localStorage.setItem("localCatalog", JSON.stringify(products));
-        if (Array.isArray(products)) setCatalog(products);
-      }
-    } catch (error) {
-      console.log("Modo Offline: Usando catálogo local pré-existente.");
-    }
+    const result = await loadCatalog<Product>();
+    if (result.ok) setCatalog(result.data);
   }, []);
 
   //efeitos de monitoramento
   useEffect(() => {
-    try {
-      const cached = JSON.parse(localStorage.getItem("localCatalog") || "[]");
-      if (Array.isArray(cached)) setCatalog(cached);
-    } catch {
-      setCatalog([]);
-    }
+    setCatalog(readCachedCatalog<Product>());
 
     // Sincroniza vendas e catálogo ao iniciar
     syncOfflineSales();
@@ -837,26 +829,6 @@ export default function PDVPage() {
     window.addEventListener("online", handleOnline);
     return () => window.removeEventListener("online", handleOnline);
   }, [syncOfflineSales]);
-
-  // Sincroniza catálogo de produtos para uso offline
-  useEffect(() => {
-    const syncCatalog = async () => {
-      try {
-        const response = await fetch("/api/products");
-        if (response.ok) {
-          const data = await response.json();
-          // Salva uma cópia de segurança para o modo offline
-          localStorage.setItem("localCatalog", JSON.stringify(data));
-          if (Array.isArray(data)) setCatalog(data);
-          console.log("Catálogo sincronizado para uso offline.");
-        }
-      } catch (error) {
-        console.log("Modo Offline: Não foi possível atualizar o catálogo.");
-      }
-    };
-
-    syncCatalog();
-  }, []);
 
   // atalhos teclado
   useEffect(() => {

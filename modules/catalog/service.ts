@@ -11,6 +11,27 @@ import {
 import { normalizeUnit } from "./units";
 
 const DISCRETE_UNITS = new Set(["un", "pc", "cx", "unidade"]);
+const STAMP_TTL_MS = 5 * 60 * 1000;
+
+let stampCache: { value: string; until: number } | null = null;
+
+export function invalidateCatalogStamp() {
+  stampCache = null;
+}
+
+export async function catalogStamp(force = false) {
+  if (!force && stampCache && stampCache.until > Date.now()) return stampCache.value;
+  const rows = await prisma.$queryRaw<{ stamp: string }[]>`
+    SELECT coalesce(md5(string_agg(
+      id || chr(31) || price::text || chr(31) || stock::text || chr(31) || "isActive"::text || chr(31) || coalesce("barCode", '') || chr(31) || name || chr(31) || unit,
+      '|' ORDER BY id
+    )), 'vazio') AS stamp
+    FROM "Product"
+  `;
+  const value = rows[0]?.stamp ?? "vazio";
+  stampCache = { value, until: Date.now() + STAMP_TTL_MS };
+  return value;
+}
 
 function fiscalData(data: {
   ncm: string;
@@ -74,7 +95,7 @@ export async function searchProducts(term: string) {
 export async function createProduct(input: unknown) {
   const data = parse(createProductSchema, input);
 
-  return prisma.product.create({
+  const created = await prisma.product.create({
     data: {
       name: data.productName,
       barCode: data.barCode ?? null,
@@ -89,13 +110,15 @@ export async function createProduct(input: unknown) {
       isActive: true,
     },
   });
+  invalidateCatalogStamp();
+  return created;
 }
 
 export async function updateProduct(id: string, input: unknown) {
   const data = parse(updateProductSchema, input);
   await getProduct(id);
 
-  return prisma.product.update({
+  const updated = await prisma.product.update({
     where: { id },
     data: {
       name: data.name,
@@ -110,6 +133,8 @@ export async function updateProduct(id: string, input: unknown) {
       ...fiscalData(data),
     },
   });
+  invalidateCatalogStamp();
+  return updated;
 }
 
 export async function moveProductStock(id: string, input: unknown) {
@@ -131,6 +156,7 @@ export async function moveProductStock(id: string, input: unknown) {
     data: { stock: { increment: data.direction === "IN" ? quantity : -quantity } },
   });
 
+  invalidateCatalogStamp();
   return {
     id: updated.id,
     name: updated.name,
@@ -145,8 +171,10 @@ export async function setProductActive(id: string, input: unknown) {
   const data = parse(setProductActiveSchema, input);
   await getProduct(id);
 
-  return prisma.product.update({
+  const updated = await prisma.product.update({
     where: { id },
     data: { isActive: data.isActive },
   });
+  invalidateCatalogStamp();
+  return updated;
 }

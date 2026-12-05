@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorize, userFromToken } from "@/modules/auth/service";
+import { runWithSessionRefresh, takeSessionRefresh } from "@/modules/auth/refresh";
 import type { Area } from "@/modules/auth/access";
 
 export const SESSION_COOKIE = "fluxus_session";
@@ -34,10 +35,35 @@ export function withoutSession(response: NextResponse) {
   return response;
 }
 
+async function applySessionRefresh() {
+  const token = takeSessionRefresh();
+  if (!token) return;
+  try {
+    const { cookies } = await import("next/headers");
+    const jar = await cookies();
+    jar.set(SESSION_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: SESSION_MAX_AGE,
+    });
+  } catch {
+    // A rota segue com o cookie anterior. A próxima leitura da sessão confirma o usuário.
+  }
+}
+
 export async function allow(request: Request, area: Area) {
-  return authorize(readSessionToken(request), area);
+  return runWithSessionRefresh(async () => {
+    const user = await authorize(readSessionToken(request), area);
+    await applySessionRefresh();
+    return user;
+  });
 }
 
 export async function sessionUser(request: Request) {
-  return userFromToken(readSessionToken(request));
+  return runWithSessionRefresh(async () => {
+    const user = await userFromToken(readSessionToken(request));
+    await applySessionRefresh();
+    return user;
+  });
 }

@@ -1,5 +1,6 @@
 import { ExpenseStatus, PaymentMethod } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { invalidateCatalogStamp } from "@/modules/catalog/service";
 import { normalizeUnit } from "@/modules/catalog/units";
 import { AppError } from "@/modules/shared/errors";
 import { parse } from "@/modules/shared/validation";
@@ -196,6 +197,7 @@ export async function receivePurchaseOrder(id: string, input: unknown) {
     });
     return { order: updated, settled };
   });
+  invalidateCatalogStamp();
 
   return { ...toOrder(saved.order), settled: saved.settled };
 }

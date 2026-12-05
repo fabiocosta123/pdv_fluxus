@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { loadCatalog } from "@/app/lib/catalog-cache";
 
 type Direction = "IN" | "OUT";
 
@@ -46,10 +47,10 @@ export default function StockMovementPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch("/api/products")
-      .then((response) => (response.ok ? response.json() : []))
-      .then((data) => {
-        if (Array.isArray(data)) setProducts(data);
+    loadCatalog<StockProduct>()
+      .then((result) => {
+        if (result.ok) setProducts(result.data);
+        else toast.error(result.error);
       })
       .catch(() => toast.error("Não foi possível carregar os produtos"));
   }, []);

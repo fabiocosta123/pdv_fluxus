@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
+import { loadStoreSettings, rememberStoreSettings } from "@/app/lib/store-settings";
 import { STORE_DEFAULTS } from "@/modules/settings/defaults";
 import type { PrintWidthId, StoreSettings } from "@/modules/settings/types";
 
@@ -19,10 +20,9 @@ export default function PrintSettingsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/settings")
-      .then(async (response) => {
-        const data: StoreSettings = await response.json().catch(() => STORE_DEFAULTS);
-        if (response.ok && active) setSelected(data.printWidth);
+    loadStoreSettings()
+      .then((data) => {
+        if (data && active) setSelected(data.printWidth);
       })
       .catch(() => toast.error("Não foi possível carregar a impressão"));
     return () => {
@@ -44,6 +44,7 @@ export default function PrintSettingsPage() {
       return;
     }
     setSelected(data.printWidth);
+    rememberStoreSettings(data as StoreSettings);
     toast.success(`Cupom em ${data.printWidth}`);
   }
 

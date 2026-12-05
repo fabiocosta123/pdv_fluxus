@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { fail, readJson } from "@/lib/http";
 import { allow } from "@/lib/session";
-import { createProduct, listProducts } from "@/modules/catalog/service";
+import { catalogStamp, createProduct, listProducts } from "@/modules/catalog/service";
 
 export async function GET(request: Request) {
   try {
     await allow(request, "pos");
     const products = await listProducts();
-    return NextResponse.json(products);
+    const stamp = await catalogStamp(true);
+    return NextResponse.json(products, { headers: { "x-catalog-stamp": stamp } });
   } catch (error) {
     return fail(error);
   }

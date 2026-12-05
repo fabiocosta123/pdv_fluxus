@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, Printer, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { loadCatalog } from "@/app/lib/catalog-cache";
 import { money } from "@/app/finance/format";
 import { A4_PER_PAGE, downloadA4Labels } from "@/modules/labels/a4-pdf";
 import { LABEL_SIZES, PriceTag, type LabelSizeId } from "./PriceTag";
@@ -41,13 +42,16 @@ export default function PriceLabelsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/products")
-      .then(async (response) => {
-        const data = await response.json().catch(() => []);
+    loadCatalog<ProductRow>()
+      .then((result) => {
         if (!active) return;
-        setProducts(Array.isArray(data) ? data : []);
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        setProducts(result.data);
         const requested = new URLSearchParams(window.location.search).get("product");
-        const found = Array.isArray(data) ? data.find((item: ProductRow) => item.id === requested) : null;
+        const found = result.data.find((item) => item.id === requested);
         if (found) setLines([{ ...found, copies: 1 }]);
       })
       .catch(() => toast.error("Não foi possível carregar os produtos"))

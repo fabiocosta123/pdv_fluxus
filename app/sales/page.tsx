@@ -7,6 +7,8 @@ import { ArrowLeft } from "lucide-react";
 import { ReceiptPageStyle, SaleReceipt } from "@/app/components/SaleReceipt";
 import { money } from "@/app/finance/format";
 import { STORE_DEFAULTS } from "@/modules/settings/defaults";
+import { loadCatalog } from "@/app/lib/catalog-cache";
+import { loadStoreSettings } from "@/app/lib/store-settings";
 import type { StoreSettings } from "@/modules/settings/types";
 
 type HistoryItem = {
@@ -198,8 +200,7 @@ export default function SalesPage() {
   useEffect(() => {
     void load({ from, to, fromTime, toTime, product });
     loadSummary();
-    fetch("/api/settings")
-      .then((response) => (response.ok ? response.json() : null))
+    loadStoreSettings()
       .then((settings) => {
         if (settings) setStore(settings);
       })
@@ -240,17 +241,14 @@ export default function SalesPage() {
   async function openEdit(sale: HistorySale) {
     const [saleResponse, productResponse] = await Promise.all([
       fetch(`/api/sales/${sale.id}`),
-      products.length ? Promise.resolve(null) : fetch("/api/products"),
+      products.length ? Promise.resolve(null) : loadCatalog<CatalogProduct>(),
     ]);
     const data = await saleResponse.json().catch(() => ({}));
     if (!saleResponse.ok) {
       toast.error(data.error || "Não foi possível abrir a venda");
       return;
     }
-    if (productResponse) {
-      const catalog = await productResponse.json().catch(() => []);
-      if (productResponse.ok && Array.isArray(catalog)) setProducts(catalog);
-    }
+    if (productResponse?.ok) setProducts(productResponse.data);
     setEditing(data);
     setKeptPrices(
       Object.fromEntries(

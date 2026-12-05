@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
+import { loadStoreSettings, rememberStoreSettings } from "@/app/lib/store-settings";
 import { STORE_DEFAULTS } from "@/modules/settings/defaults";
 import type { StoreSettings } from "@/modules/settings/types";
 
@@ -20,10 +21,9 @@ export default function StoreSettingsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/settings")
-      .then(async (response) => {
-        const data: StoreSettings = await response.json().catch(() => STORE_DEFAULTS);
-        if (!response.ok || !active) return;
+    loadStoreSettings()
+      .then((data) => {
+        if (!data || !active) return;
         setForm({
           tradeName: data.tradeName,
           address: data.address,
@@ -52,6 +52,7 @@ export default function StoreSettingsPage() {
       toast.error(data.error || "Não foi possível salvar a loja");
       return;
     }
+    rememberStoreSettings(data as StoreSettings);
     toast.success("Dados da loja salvos");
     router.push("/settings");
   }
