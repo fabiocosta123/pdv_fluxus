@@ -23,7 +23,7 @@ export async function catalogStamp(force = false) {
   if (!force && stampCache && stampCache.until > Date.now()) return stampCache.value;
   const rows = await prisma.$queryRaw<{ stamp: string }[]>`
     SELECT coalesce(md5(string_agg(
-      id || chr(31) || price::text || chr(31) || stock::text || chr(31) || "isActive"::text || chr(31) || coalesce("barCode", '') || chr(31) || name || chr(31) || unit,
+      id || chr(31) || price::text || chr(31) || stock::text || chr(31) || "isActive"::text || chr(31) || coalesce("barCode", '') || chr(31) || name || chr(31) || unit || chr(31) || "updatedAt"::text,
       '|' ORDER BY id
     )), 'vazio') AS stamp
     FROM "Product"

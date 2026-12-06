@@ -261,7 +261,11 @@ export default function PDVPage() {
     };
 
     let completed = false;
-    let serverCatalog: { catalogStamp?: string; stocks?: { id: string; stock: number | string }[] } | null = null;
+    let serverCatalog: {
+      catalogStamp?: string;
+      previousStamp?: string;
+      stocks?: { id: string; stock: number | string }[];
+    } | null = null;
 
     try {
       const response = await fetch("/api/sales", {
@@ -309,7 +313,11 @@ export default function PDVPage() {
         return;
       }
       const remembered = serverCatalog?.catalogStamp
-        ? rememberCatalogStocks(serverCatalog.stocks ?? [], serverCatalog.catalogStamp)
+        ? rememberCatalogStocks(
+            serverCatalog.stocks ?? [],
+            serverCatalog.catalogStamp,
+            serverCatalog.previousStamp ?? "",
+          )
         : null;
       const nextCatalog =
         remembered ??
@@ -596,7 +604,9 @@ export default function PDVPage() {
     console.log(`Sincronizando ${queue.length} vendas...`);
     const remainingSales = [];
     const syncedStocks = new Map<string, number | string>();
+    let firstPrevious = "";
     let syncedStamp = "";
+    let chainIntact = true;
 
     for (const sale of queue) {
       try {
@@ -613,14 +623,22 @@ export default function PDVPage() {
             if (item && typeof item.id === "string") syncedStocks.set(item.id, item.stock);
           }
         }
-        if (typeof data.catalogStamp === "string") syncedStamp = data.catalogStamp;
+        const previous = typeof data.previousStamp === "string" ? data.previousStamp : "";
+        const stamp = typeof data.catalogStamp === "string" ? data.catalogStamp : "";
+        if (!previous || !stamp || (syncedStamp && previous !== syncedStamp)) chainIntact = false;
+        if (!firstPrevious) firstPrevious = previous;
+        if (stamp) syncedStamp = stamp;
       } catch (error) {
         remainingSales.push(sale);
       }
     }
 
     if (remainingSales.length === 0 && syncedStamp) {
-      const nextCatalog = rememberCatalogStocks([...syncedStocks].map(([id, stock]) => ({ id, stock })), syncedStamp);
+      const nextCatalog = rememberCatalogStocks(
+        [...syncedStocks].map(([id, stock]) => ({ id, stock })),
+        syncedStamp,
+        chainIntact ? firstPrevious : "",
+      );
       if (nextCatalog) setCatalog(nextCatalog as Product[]);
     }
 

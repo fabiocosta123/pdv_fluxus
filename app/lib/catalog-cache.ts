@@ -41,6 +41,7 @@ export async function loadCatalog<T>(): Promise<{ ok: true; data: T[] } | { ok: 
 export function rememberCatalogStocks(
   stocks: { id: string; stock: number | string }[],
   stamp: string,
+  previousStamp: string,
 ) {
   if (!stamp || stocks.length === 0) return null;
   const products = readCachedCatalog<{ id: string; stock?: number | string }>();
@@ -55,7 +56,9 @@ export function rememberCatalogStocks(
   });
   if (applied !== nextStock.size) return null;
   localStorage.setItem(LIST_KEY, JSON.stringify(next));
-  localStorage.setItem(STAMP_KEY, stamp);
+  if (previousStamp && localStorage.getItem(STAMP_KEY) === previousStamp) {
+    localStorage.setItem(STAMP_KEY, stamp);
+  }
   return next;
 }
 

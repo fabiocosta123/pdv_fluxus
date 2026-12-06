@@ -63,6 +63,7 @@ export async function createSale(input: unknown) {
     quantities.set(item.id, (quantities.get(item.id) ?? 0) + item.quantity);
   }
 
+  const previousStamp = await catalogStamp(true);
   const sale = await prisma.$transaction(async (tx) => {
     const drafts: {
       productId: string;
@@ -191,7 +192,11 @@ export async function createSale(input: unknown) {
       items: lines,
     };
   });
-  return { ...sale, ...(await freshCatalog(sale.items.map((item) => item.productId))) };
+  return {
+    ...sale,
+    previousStamp,
+    ...(await freshCatalog(sale.items.map((item) => item.productId))),
+  };
 }
 
 export async function listOpenSales() {
@@ -230,6 +235,7 @@ export async function listOpenSales() {
 }
 
 export async function cancelSale(id: string) {
+  const previousStamp = await catalogStamp(true);
   const canceled = await prisma.$transaction(async (tx) => {
     const sale = await tx.sale.findUnique({
       where: { id },
@@ -302,7 +308,7 @@ export async function cancelSale(id: string) {
     };
   });
   const { productIds, ...sale } = canceled;
-  return { ...sale, ...(await freshCatalog(productIds)) };
+  return { ...sale, previousStamp, ...(await freshCatalog(productIds)) };
 }
 
 const STORE_TIMEZONE = "America/Sao_Paulo";
@@ -591,6 +597,7 @@ export async function updateSale(id: string, input: unknown) {
     requested.set(item.productId, (requested.get(item.productId) ?? 0) + item.quantity);
   }
 
+  const previousStamp = await catalogStamp(true);
   const changedIds = await prisma.$transaction(async (tx) => {
     const sale = await tx.sale.findUnique({
       where: { id },
@@ -680,5 +687,5 @@ export async function updateSale(id: string, input: unknown) {
     return [...productIds];
   });
 
-  return { ...(await getSale(id)), ...(await freshCatalog(changedIds)) };
+  return { ...(await getSale(id)), previousStamp, ...(await freshCatalog(changedIds)) };
 }

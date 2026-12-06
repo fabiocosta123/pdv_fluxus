@@ -308,7 +308,11 @@ export default function SalesPage() {
       return;
     }
     if (typeof data.catalogStamp === "string") {
-      rememberCatalogStocks(Array.isArray(data.stocks) ? data.stocks : [], data.catalogStamp);
+      rememberCatalogStocks(
+        Array.isArray(data.stocks) ? data.stocks : [],
+        data.catalogStamp,
+        typeof data.previousStamp === "string" ? data.previousStamp : "",
+      );
     }
     toast.success("Venda atualizada. O troco foi recalculado.");
     setEditing(null);
@@ -327,7 +331,11 @@ export default function SalesPage() {
       return;
     }
     if (typeof data.catalogStamp === "string") {
-      rememberCatalogStocks(Array.isArray(data.stocks) ? data.stocks : [], data.catalogStamp);
+      rememberCatalogStocks(
+        Array.isArray(data.stocks) ? data.stocks : [],
+        data.catalogStamp,
+        typeof data.previousStamp === "string" ? data.previousStamp : "",
+      );
     }
     toast.success("Venda estornada. O estoque voltou e o caixa deixou de contar essa venda.");
     setVoiding(null);
