@@ -22,6 +22,7 @@ export function can(role: UserRole, area: Area) {
 export function areaForPath(pathname: string): Area | null {
   if (pathname === "/" || pathname.startsWith("/login")) return null;
   if (pathname.startsWith("/pdv")) return "pos";
+  if (pathname.startsWith("/delivery")) return "pos";
   if (pathname.startsWith("/sales")) return "pos";
   if (pathname.startsWith("/report")) return "reports";
   if (pathname.startsWith("/inventory")) return "inventory";

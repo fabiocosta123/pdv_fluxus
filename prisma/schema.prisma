@@ -35,6 +35,18 @@ enum CustomerStatus {
   BLOCKED
 }
 
+enum DeliverySource {
+  BALCAO
+  APP
+}
+
+enum DeliveryStatus {
+  ABERTO
+  PAGO
+  ENTREGUE
+  CANCELADO
+}
+
 enum LedgerEntryType {
   CHARGE
   PAYMENT
@@ -87,6 +99,7 @@ model Product {
   saleItems SaleItem[]
   purchaseOrderItems PurchaseOrderItem[]
   promotionItems PromotionItem[]
+  deliveryItems DeliveryOrderItem[]
 }
 
 model Sale {
@@ -105,6 +118,7 @@ model Sale {
   items            SaleItem[]
   payments         Payment[]
   ledgerEntry      CustomerLedgerEntry?
+  deliveryOrder    DeliveryOrder?
 
   @@index([cashierSessionId])
   @@index([customerId])
@@ -122,6 +136,37 @@ model SaleItem {
   subtotal    Int
   sale        Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
   product     Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+}
+
+model DeliveryOrder {
+  id            String         @id @default(cuid())
+  source        DeliverySource @default(BALCAO)
+  status        DeliveryStatus @default(ABERTO)
+  customerName  String
+  phone         String
+  address       String
+  note          String?
+  deliveryFee   Int            @default(0)
+  cashReceived  Int?
+  paymentMethod PaymentMethod
+  saleId        String?        @unique
+  sale          Sale?          @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  items         DeliveryOrderItem[]
+
+  @@index([status, createdAt])
+}
+
+model DeliveryOrderItem {
+  id        String        @id @default(cuid())
+  orderId   String
+  order     DeliveryOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  name      String
+  quantity  Decimal       @db.Decimal(10, 3)
+  price     Int
 }
 
 model Payment {

@@ -405,7 +405,7 @@ export const PaymentModal = ({
         <div className="p-5 bg-gray-50 border-t mt-auto">
           <button
             disabled={remaingBalance > 0}
-            onClick={onFinalize}
+            onClick={() => onFinalize()}
             className={`w-full py-5 rounded-2xl font-black text-2xl uppercase transition-all shadow-xl hover:scale-[1.01] active:scale-95 ${
               remaingBalance > 0 
                 ? "bg-gray-200 text-gray-400 cursor-not-allowed border-b-4 border-gray-300" 

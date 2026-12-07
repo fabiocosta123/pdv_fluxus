@@ -1,6 +1,7 @@
 import { LedgerEntryType, PaymentMethod, SaleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chargeCustomerWallet } from "@/modules/customers/service";
+import { attachDeliveryToSale, reopenDeliveryForSale } from "@/modules/delivery/service";
 import { catalogStamp, invalidateCatalogStamp } from "@/modules/catalog/service";
 import { calendarDay, customerBenefit, quoteSale } from "@/modules/promotions/pricing";
 import { activeOffers } from "@/modules/promotions/service";
@@ -126,7 +127,18 @@ export async function createSale(input: unknown) {
     const internal = customerBenefit(customerName) === "INTERNO";
     const quote = quoteSale({ lines: drafts, offers, customerName });
     const lines = quote.lines;
-    const total = internal ? 0 : quote.total;
+    let deliveryFee = data.delivery?.deliveryFee ?? 0;
+    if (data.deliveryOrderId && !data.delivery) {
+      const pending = await tx.deliveryOrder.findUnique({
+        where: { id: data.deliveryOrderId },
+        select: { deliveryFee: true, status: true },
+      });
+      if (!pending || pending.status !== "ABERTO") {
+        throw new AppError("Esse pedido de entrega não está aberto", 409);
+      }
+      deliveryFee = pending.deliveryFee;
+    }
+    const total = internal ? 0 : quote.total + deliveryFee;
 
     const settled =
       total === 0
@@ -182,6 +194,14 @@ export async function createSale(input: unknown) {
         cashierSessionId: session.id,
       });
     }
+
+    await attachDeliveryToSale(
+      tx,
+      sale.id,
+      { deliveryOrderId: data.deliveryOrderId, delivery: data.delivery },
+      lines,
+      payments[0]?.method ?? "MONEY",
+    );
 
     invalidateCatalogStamp();
     return {
@@ -268,6 +288,7 @@ export async function cancelSale(id: string) {
         data: { stock: { increment: item.quantity } },
       });
     }
+    await reopenDeliveryForSale(tx, sale.id);
     invalidateCatalogStamp();
 
     const walletTotal = sale.payments

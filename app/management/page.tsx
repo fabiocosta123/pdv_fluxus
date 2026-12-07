@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowLeftRight,
+  BadgePercent,
   ClipboardList,
   DollarSign,
   Package,
@@ -36,6 +37,13 @@ const items = [
     icon: <Printer className="w-8 h-8" />,
     color: "bg-amber-500",
     path: "/inventory/labels",
+  },
+  {
+    title: "Promoção",
+    description: "Ofertas e campanhas por período",
+    icon: <BadgePercent className="w-8 h-8" />,
+    color: "bg-rose-600",
+    path: "/promotions",
   },
   {
     title: "Compras",

@@ -17,6 +17,13 @@ interface ReceiptProps {
       name: string;
       document: string;
     };
+    delivery?: {
+      customerName: string;
+      phone: string;
+      address: string;
+      note?: string;
+      deliveryFee?: number;
+    };
   } | null;
   store?: StoreSettings;
   printWidth?: PrintWidthId;
@@ -94,6 +101,18 @@ export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80
         </div>
       ) : null}
 
+      {lastSale.delivery && (
+        <div className="mb-2 break-words border-b border-dashed border-black pb-2 text-[11px]">
+          <p className="font-bold">ENTREGA</p>
+          <p className="font-bold">NOME: {lastSale.delivery.customerName}</p>
+          <p className="font-bold">TELEFONE: {lastSale.delivery.phone}</p>
+          <p className="font-bold whitespace-pre-wrap">ENDEREÇO: {lastSale.delivery.address}</p>
+          {lastSale.delivery.note?.trim() && (
+            <p className="whitespace-pre-wrap">OBS: {lastSale.delivery.note}</p>
+          )}
+        </div>
+      )}
+
       <table className="w-full mb-2">
         <thead>
           <tr className="border-b border-black text-left text-[10px]">
@@ -106,7 +125,7 @@ export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80
           {lastSale.cart.map((item: any, i: number) => (
             <Fragment key={i}>
               <tr>
-                <td className="py-1">{item.name.substring(0, 18)}</td>
+                <td className="py-1 break-words">{lastSale.delivery ? item.name : item.name.substring(0, 18)}</td>
                 <td className="py-1 text-center">{item.quantity.toFixed(2)}</td>
                 <td className="py-1 text-right">
                   {(item.subtotal / 100).toFixed(2)}
@@ -134,19 +153,30 @@ export const SaleReceipt = ({ lastSale, store = STORE_DEFAULTS, printWidth = "80
           <span>TOTAL DA COMPRA:</span>
           <span>{brl(purchaseTotal)}</span>
         </div>
+        {(lastSale.delivery?.deliveryFee ?? 0) > 0 && (
+          <div className="flex justify-between text-[10px]">
+            <span>VALOR ENTREGA:</span>
+            <span>{brl(lastSale.delivery?.deliveryFee ?? 0)}</span>
+          </div>
+        )}
         <div className="flex justify-between font-bold text-sm">
           <span>TOTAL A PAGAR:</span>
           <span>{brl(payable)}</span>
         </div>
 
-        {paidByMethod.map((payment) => (
-          <div key={payment.method} className="flex justify-between text-[10px]">
-            <span>{payment.method}:</span>
-            <span>{brl(payment.value)}</span>
-          </div>
-        ))}
+        {paidByMethod.map((payment) => {
+          const cash = payment.method.toUpperCase() === "DINHEIRO";
+          return (
+            <div key={payment.method} className="flex justify-between text-[10px]">
+              <span>{lastSale.delivery && cash ? "VALOR RECEBIDO:" : `${payment.method}:`}</span>
+              <span>{brl(payment.value)}</span>
+            </div>
+          );
+        })}
 
-        {(lastSale.change ?? 0) > 0 && (
+        {((lastSale.change ?? 0) > 0 ||
+          (lastSale.delivery &&
+            paidByMethod.some((payment) => payment.method.toUpperCase() === "DINHEIRO"))) && (
           <div className="flex justify-between text-[10px] italic">
             <span>TROCO:</span>
             <span>{brl(lastSale.change ?? 0)}</span>

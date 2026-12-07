@@ -9,7 +9,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   KeyRound,
-  BadgePercent,
+  Bike,
 } from "lucide-react";
 import { useAuth } from "./components/AccessGate";
 import { canAccessPath } from "@/modules/auth/access";
@@ -34,6 +34,13 @@ export default function HomePage() {
       path: "/sales",
     },
     {
+      title: "Delivery",
+      description: "Pedidos para entrega",
+      icon: <Bike className="w-8 h-8" />,
+      color: "bg-rose-600",
+      path: "/delivery",
+    },
+    {
       title: "Relatórios",
       description: "Histórico de fechamentos",
       icon: <BarChart3 className="w-8 h-8" />,
@@ -53,7 +60,7 @@ export default function HomePage() {
   const allowed = user ? menuItems.filter((item) => canAccessPath(user.role, item.path)) : [];
   const visibleItems = user
     ? [
-        ...allowed.filter((item) => item.path !== "/account/password"),
+        ...allowed.filter((item) => item.path !== "/account/password" && item.path !== "/delivery"),
         ...(officePaths.some((path) => canAccessPath(user.role, path))
           ? [
               {
@@ -63,19 +70,9 @@ export default function HomePage() {
                 color: "bg-amber-600",
                 path: "/management",
               },
-              ...(canAccessPath(user.role, "/promotions")
-                ? [
-                    {
-                      title: "Promoção",
-                      description: "Ofertas e campanhas por período",
-                      icon: <BadgePercent className="w-8 h-8" />,
-                      color: "bg-rose-600",
-                      path: "/promotions",
-                    },
-                  ]
-                : []),
             ]
           : []),
+        ...allowed.filter((item) => item.path === "/delivery"),
         ...allowed.filter((item) => item.path === "/account/password"),
       ]
     : [];

@@ -29,6 +29,9 @@ import ProductSearch from "../components/ProductSearch";
 import type { CustomerRecord } from "@/modules/customers/types";
 import { customerBenefit, quoteSale, type OfferInput } from "@/modules/promotions/pricing";
 import { adjustCachedStock, loadCatalog, readCachedCatalog, rememberCatalogStocks } from "@/app/lib/catalog-cache";
+import { useDeliveryAlert } from "@/app/lib/delivery-alert";
+import { DeliveryDesk } from "./components/DeliveryDesk";
+import type { DeliveryOrderView } from "@/modules/delivery/types";
 import { loadStoreSettings } from "@/app/lib/store-settings";
 
 
@@ -104,6 +107,19 @@ export default function PDVPage() {
 
   const [customer, setCustomer] = useState<CustomerRecord | null>(null);
   const [offers, setOffers] = useState<OfferInput[]>([]);
+  const [deliveryDraft, setDeliveryDraft] = useState<{
+    customerName: string;
+    phone: string;
+    address: string;
+    note: string;
+    deliveryFee: number;
+  } | null>(null);
+  const [loadedOrderId, setLoadedOrderId] = useState<string | null>(null);
+  const [deliveryDesk, setDeliveryDesk] = useState<null | "form" | "orders">(null);
+  const [openOrders, setOpenOrders] = useState<DeliveryOrderView[]>([]);
+  const deliveryDeskRef = useRef<null | "form" | "orders">(null);
+  deliveryDeskRef.current = deliveryDesk;
+  useDeliveryAlert(setOpenOrders);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const saleQuery = useMemo(() => parseSaleInput(barcode), [barcode]);
@@ -130,7 +146,8 @@ export default function PDVPage() {
       }),
     [cart, offers, customer],
   );
-  const total = quote.total;
+  const deliveryFee = quote.internal ? 0 : Math.max(0, deliveryDraft?.deliveryFee ?? 0);
+  const total = quote.total + deliveryFee;
   const cartView = cart.map((item) => {
     const line = quote.lines.find((entry) => entry.productId === item.id);
     return {
@@ -237,7 +254,8 @@ export default function PDVPage() {
 
   // Finaliza venda e manda o cupom para a impressora
   const finalizarVenda = useCallback(async (nextPayments?: { method: string; value: number }[]) => {
-    const salePayments = total === 0 ? [] : (nextPayments ?? payments);
+    const listed = Array.isArray(nextPayments) ? nextPayments : payments;
+    const salePayments = total === 0 ? [] : listed;
     const paid = salePayments.reduce((acc, payment) => acc + payment.value, 0);
     if (paid < total || finishingSale.current) return;
     finishingSale.current = true;
@@ -258,6 +276,8 @@ export default function PDVPage() {
         ? { name: customer.name, document: customer.document }
         : undefined,
       createdAt: saleDate,
+      deliveryOrderId: loadedOrderId ?? undefined,
+      delivery: deliveryDraft ?? undefined,
     };
 
     let completed = false;
@@ -281,7 +301,7 @@ export default function PDVPage() {
           id: data.id,
           ...saleData,
           cart: Array.isArray(data.items) ? data.items : quote.lines,
-          total: data.total ?? quote.total,
+          total: data.total ?? total,
           discount: data.discount ?? quote.discount,
           date: saleDate,
         });
@@ -301,7 +321,7 @@ export default function PDVPage() {
         id: vendaOff.idTemporario,
         ...saleData,
         cart: quote.lines,
-        total: quote.total,
+        total,
         discount: quote.discount,
         date: saleDate,
       });
@@ -333,6 +353,8 @@ export default function PDVPage() {
         setPayments([]);
         setIsPaymentModalOpen(false);
         setCustomer(null);
+        setDeliveryDraft(null);
+        setLoadedOrderId(null);
         setBarcode("");
         finishingSale.current = false;
 
@@ -341,7 +363,7 @@ export default function PDVPage() {
         }, 2000);
       }, 300);
     }
-  }, [cart, payments, total, customer, quote]);
+  }, [cart, payments, total, customer, quote, deliveryDraft, loadedOrderId]);
 
   const handleAddPayment = useCallback(
     (method: string, amount: number) => {
@@ -523,6 +545,11 @@ export default function PDVPage() {
         return; // bloqueia outras teclas enquanto modal de consulta está aberto
       }
 
+      if (deliveryDeskRef.current) {
+        if (key === "Escape") setDeliveryDesk(null);
+        return;
+      }
+
       // --- TELA DE VENDA NORMAL ---
       const isCartEmpty = cart.length === 0;
 
@@ -554,6 +581,8 @@ export default function PDVPage() {
                 onClick: () => {
                   setCart([]);
                   setPayments([]);
+                  setDeliveryDraft(null);
+                  setLoadedOrderId(null);
                   toast.success("Venda cancelada com sucesso!");
                 },
               },
@@ -740,6 +769,43 @@ export default function PDVPage() {
     toast.success(`${formatQty(addedQuantity)}x ${product.name}`, {
       id: `success-${product.id}`,
     });
+  };
+
+  const takeDeliveryOrder = (order: DeliveryOrderView) => {
+    if (cart.length > 0) {
+      toast.error("Finalize ou cancele a venda atual antes de puxar o pedido");
+      return;
+    }
+    const lines = order.items.map((item) => {
+      const known = catalog.find((product) => product.id === item.productId);
+      const price = known?.price ?? item.price;
+      return {
+        id: item.productId,
+        name: known?.name ?? item.name,
+        price,
+        barCode: known?.barCode,
+        stock: Number(known?.stock ?? 0),
+        unit: known?.unit,
+        isActive: known?.isActive ?? true,
+        quantity: item.quantity,
+        subtotal: Math.round(item.quantity * price),
+      };
+    });
+    setCart(lines);
+    setDeliveryDraft({
+      customerName: order.customerName,
+      phone: order.phone,
+      address: order.address,
+      note: order.note,
+      deliveryFee: order.deliveryFee,
+    });
+    setLoadedOrderId(order.id);
+    setDeliveryDesk(null);
+    toast.success(
+      order.cashReceived
+        ? `Pedido de ${order.customerName}. Troco para ${(order.cashReceived / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+        : `Pedido de ${order.customerName}. Pagamento: ${order.paymentLabel}`,
+    );
   };
 
   // remove item específico
@@ -992,9 +1058,9 @@ export default function PDVPage() {
           onCancel={() => router.push("/")}
         />
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden bg-gray-100 p-2 font-sans lg:flex-row lg:gap-4 lg:p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden bg-gray-100 p-2 font-sans sm:flex-row sm:gap-4 sm:p-4">
         {/* COLUNA ESQUERDA: LISTA DE PRODUTOS */}
-        <div className="order-2 flex min-h-[8.5rem] max-h-[42%] w-full shrink-0 flex-col overflow-hidden rounded-lg bg-white shadow-sm lg:order-1 lg:h-full lg:max-h-none lg:min-h-0 lg:w-auto lg:flex-1">
+        <div className="order-2 flex min-h-[8.5rem] max-h-[42%] w-full shrink-0 flex-col overflow-hidden rounded-lg bg-white shadow-sm sm:order-1 sm:h-full sm:max-h-none sm:min-h-0 sm:w-auto sm:max-w-none sm:flex-1">
           <div className="p-3 border-b bg-blue-600 text-white flex justify-between items-center shrink-0">
             <h1 className="text-sm lg:text-xl font-bold italic">
               🛒 PDV ATIVO
@@ -1016,7 +1082,7 @@ export default function PDVPage() {
 
         {/* COLUNA DIREITA: BUSCA E TOTAL */}
         {/* COLUNA DIREITA: BUSCA, ATALHOS E TOTAL */}
-        <div className="order-1 flex min-h-0 w-full flex-1 flex-col gap-2 lg:order-2 lg:h-full lg:w-[450px] lg:flex-none lg:shrink-0 lg:gap-3">
+        <div className="order-1 flex min-h-0 w-full flex-1 flex-col gap-2 sm:order-2 sm:h-full sm:w-[46%] sm:max-w-[420px] sm:flex-none sm:shrink-0 sm:gap-3 lg:w-[450px] lg:max-w-none">
           {/* 1. CAMPO DE BUSCA */}
           <div className="relative z-20 bg-white p-3 lg:p-6 rounded-lg shadow-sm border-t-4 border-blue-600">
             <form onSubmit={handleSearchProduct}>
@@ -1174,12 +1240,38 @@ export default function PDVPage() {
             ))}
           </div>
 
+          <div className="grid shrink-0 grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setDeliveryDesk("form")}
+              disabled={cart.length === 0}
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-3 text-[10px] font-black uppercase text-rose-700 disabled:opacity-30"
+            >
+              Entrega
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeliveryDesk("orders")}
+              className="rounded-lg border border-gray-200 bg-white px-3 py-3 text-[10px] font-black uppercase text-gray-600"
+            >
+              Pedidos{openOrders.length > 0 ? ` (${openOrders.length})` : ""}
+            </button>
+          </div>
+
           {/* 3. BLOCO FINANCEIRO (TOTAL + BOTÃO) - Fica na parte de baixo */}
           <div className="mt-auto flex shrink-0 flex-col gap-2 rounded-xl bg-blue-900 p-3 text-white shadow-lg lg:p-4">
             <div className="flex flex-col border-b border-blue-800 pb-2">
               <span className="text-xs font-bold uppercase tracking-widest text-blue-200">
                 Total a Pagar
               </span>
+              {deliveryDraft && (
+                <span className="text-xs font-bold text-rose-100">
+                  Entrega para {deliveryDraft.customerName}
+                  {deliveryDraft.deliveryFee > 0
+                    ? ` · entrega ${(deliveryDraft.deliveryFee / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+                    : ""}
+                </span>
+              )}
               {quote.discount > 0 && (
                 <span className="text-xs font-bold text-blue-100">
                   Desconto de{" "}
@@ -1252,6 +1344,25 @@ export default function PDVPage() {
           onClose={() => setIsCashModalOpen(false)}
           onConfirm={handleProcessMovement}
         />
+
+        {deliveryDesk && (
+          <DeliveryDesk
+            mode={deliveryDesk}
+            draft={deliveryDraft}
+            orders={openOrders}
+            onClose={() => setDeliveryDesk(null)}
+            onSave={(draft) => {
+              if (draft.customerName.length < 2 || draft.phone.length < 8 || draft.address.length < 5) {
+                toast.error("Informe nome, telefone e endereço");
+                return;
+              }
+              setDeliveryDraft(draft);
+              setDeliveryDesk(null);
+              toast.success("Entrega guardada nesta venda");
+            }}
+            onPick={takeDeliveryOrder}
+          />
+        )}
 
         <ReceiptPageStyle width={printSize} />
         <SaleReceipt lastSale={lastSale} store={store} printWidth={printSize} />
