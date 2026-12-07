@@ -20,7 +20,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Listar fornecedores
+      - name: Unir fornecedores repetidos
         run: node scripts/store-suppliers.mjs
         env:
           PRISMA_SERVICE_TOKEN: ${{ secrets.PRISMA_SERVICE_TOKEN }}
+          MODE: merge

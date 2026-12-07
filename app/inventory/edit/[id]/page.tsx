@@ -13,6 +13,7 @@ import {
   type FiscalDraft,
 } from "@/app/inventory/FiscalFields";
 import { SuggestedPrice } from "@/app/inventory/SuggestedPrice";
+import { SupplierNameField } from "@/app/inventory/SupplierNameField";
 import { classifyProduct, type PriceGroupId } from "@/modules/catalog/margin";
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
@@ -233,11 +234,9 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] font-black uppercase text-gray-400 mb-2 ml-1">Fornecedor</label>
-              <input
-                type="text"
-                className="w-full p-4 bg-gray-50 border-2 border-transparent focus:border-blue-500 focus:bg-white rounded-2xl outline-none transition-all font-bold"
+              <SupplierNameField
                 value={formData.supplierName}
-                onChange={(event) => setFormData({ ...formData, supplierName: event.target.value })}
+                onChange={(supplierName) => setFormData({ ...formData, supplierName })}
               />
             </div>
             <div>

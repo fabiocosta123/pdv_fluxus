@@ -8,6 +8,7 @@ import {
   stockMovementSchema,
   updateProductSchema,
 } from "./schema";
+import { foldSupplierName } from "./supplier";
 import { normalizeUnit } from "./units";
 
 const DISCRETE_UNITS = new Set(["un", "pc", "cx", "unidade"]);
@@ -57,6 +58,28 @@ function fiscalData(data: {
     cofinsCst: data.cofinsCst,
     cofinsRate: pisCofinsUsesRate(data.cofinsCst) ? data.cofinsRate : 0,
   };
+}
+
+export async function listSupplierNames() {
+  const [products, orders] = await Promise.all([
+    prisma.product.findMany({
+      where: { supplierName: { not: null } },
+      select: { supplierName: true },
+      distinct: ["supplierName"],
+    }),
+    prisma.purchaseOrder.findMany({
+      select: { supplierName: true },
+      distinct: ["supplierName"],
+    }),
+  ]);
+  const names = new Map<string, string>();
+  for (const row of [...products, ...orders]) {
+    const name = row.supplierName?.replace(/\s+/g, " ").trim();
+    if (!name) continue;
+    const key = foldSupplierName(name);
+    if (!names.has(key)) names.set(key, name);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
 export async function listProducts() {

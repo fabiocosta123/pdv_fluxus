@@ -17,6 +17,7 @@ import { MoneyInput } from "@/app/components/MoneyInput";
 import { SUPPLIER_VISITS } from "@/modules/catalog/supplier";
 import { PRODUCT_UNITS } from "@/modules/catalog/units";
 import { FiscalFields, emptyFiscalDraft, fiscalPayload } from "@/app/inventory/FiscalFields";
+import { SupplierNameField } from "@/app/inventory/SupplierNameField";
 import { SuggestedPrice } from "@/app/inventory/SuggestedPrice";
 import { classifyProduct, type PriceGroupId } from "@/modules/catalog/margin";
 
@@ -181,13 +182,7 @@ export default function NewInventoryPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-black uppercase text-gray-400 mb-2 block ml-1">Nome do fornecedor</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Distribuidora Norte"
-                    className="w-full p-4 bg-gray-50 border-2 border-transparent rounded-2xl focus:border-blue-500 focus:bg-white outline-none transition-all font-bold text-gray-700 shadow-inner"
-                    value={supplierName}
-                    onChange={(event) => setSupplierName(event.target.value)}
-                  />
+                  <SupplierNameField value={supplierName} onChange={setSupplierName} />
                 </div>
                 <div>
                   <label className="text-[10px] font-black uppercase text-gray-400 mb-2 block ml-1">Frequência da visita</label>

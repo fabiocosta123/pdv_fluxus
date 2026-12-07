@@ -1,3 +1,12 @@
+export function foldSupplierName(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
 export const SUPPLIER_VISITS = [
   { days: 1, label: "Todo dia" },
   { days: 7, label: "Toda semana" },
