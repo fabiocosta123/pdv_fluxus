@@ -18,6 +18,7 @@ const migrations = [
   "20261207160000_delivery_fee_and_note",
   "20261210120000_delivery_app_orders",
   "20261210160000_delivery_out_for_delivery",
+  "20261210190000_product_image_url",
 ];
 
 function redact(value) {
