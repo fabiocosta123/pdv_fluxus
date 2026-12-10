@@ -1,5 +1,6 @@
 import { DeliveryStatus, PaymentMethod, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { notifyIfAppOrder } from "@/modules/integration-delivery/webhook";
 import { paymentMethodLabel } from "@/modules/sales/payment-method";
 import { AppError } from "@/modules/shared/errors";
 import { parse } from "@/modules/shared/validation";
@@ -127,6 +128,11 @@ export async function updateDeliveryStatus(id: string, input: unknown) {
     data: { status: data.status },
     include: { items: true },
   });
+  void notifyIfAppOrder({
+    id: updated.id,
+    externalOrderId: updated.externalOrderId,
+    status: updated.status,
+  });
   return toOrder(updated);
 }
 
@@ -145,7 +151,7 @@ export async function attachDeliveryToSale(
     if (!order || order.status !== "ABERTO") {
       throw new AppError("Esse pedido de entrega não está aberto", 409);
     }
-    await tx.deliveryOrder.update({
+    const updated = await tx.deliveryOrder.update({
       where: { id: order.id },
       data: {
         status: "PAGO",
@@ -160,6 +166,11 @@ export async function attachDeliveryToSale(
             }
           : {}),
       },
+    });
+    void notifyIfAppOrder({
+      id: updated.id,
+      externalOrderId: updated.externalOrderId,
+      status: updated.status,
     });
     return;
   }
@@ -189,8 +200,19 @@ export async function attachDeliveryToSale(
 }
 
 export async function reopenDeliveryForSale(tx: Prisma.TransactionClient, saleId: string) {
+  const orders = await tx.deliveryOrder.findMany({
+    where: { saleId, status: "PAGO" },
+    select: { id: true, externalOrderId: true },
+  });
   await tx.deliveryOrder.updateMany({
     where: { saleId, status: "PAGO" },
     data: { status: "ABERTO", saleId: null },
   });
+  for (const order of orders) {
+    void notifyIfAppOrder({
+      id: order.id,
+      externalOrderId: order.externalOrderId,
+      status: "ABERTO",
+    });
+  }
 }

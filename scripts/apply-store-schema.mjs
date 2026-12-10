@@ -16,6 +16,7 @@ const migrations = [
   "20261204170000_promotions_and_sale_discount",
   "20261207140000_delivery_orders",
   "20261207160000_delivery_fee_and_note",
+  "20261210150000_delivery_app_integration",
 ];
 
 function redact(value) {

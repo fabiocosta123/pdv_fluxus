@@ -1,4 +1,8 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PDV Fluxus
+
+Point-of-sale for Fluxus stores (Next.js + Prisma). Delivery balcão lives under `/delivery`; the online **Delivery APP** integrates over HMAC APIs documented in [`docs/delivery-app-integration.md`](docs/delivery-app-integration.md).
+
+Copy `.env.example` for local variables (`PDV_SYNC_SECRET`, `DELIVERY_SYNC_ENABLED`, `APP_BASE_URL`, MyCredit).
 
 ## Getting Started
 
