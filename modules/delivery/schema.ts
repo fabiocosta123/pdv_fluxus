@@ -17,5 +17,5 @@ export const createDeliverySchema = z.object({
 });
 
 export const updateDeliverySchema = z.object({
-  status: z.enum(["ENTREGUE", "CANCELADO"]),
+  status: z.enum(["ENTREGUE", "CANCELADO", "SAIU"]),
 });

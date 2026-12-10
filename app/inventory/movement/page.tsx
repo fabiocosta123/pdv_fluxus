@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { SuggestionButton, useSuggestionCursor } from "@/app/components/SuggestionButton";
 import { loadCatalog } from "@/app/lib/catalog-cache";
 
 type Direction = "IN" | "OUT";
@@ -65,6 +66,7 @@ export default function StockMovementPage() {
       )
       .slice(0, 8);
   }, [products, search, selected]);
+  const productCursor = useSuggestionCursor(matches.length);
 
   const amount = parseQty(quantity);
   const current = selected ? stockOf(selected) : 0;
@@ -156,25 +158,30 @@ export default function StockMovementPage() {
                 setSearch(event.target.value);
                 setSelected(null);
                 setQuantity("");
+                productCursor.setIndex(-1);
+              }}
+              onKeyDown={(event) => {
+                const action = productCursor.onKeyDown(event);
+                if (action === "enter") choose(matches[productCursor.index]);
               }}
               placeholder="Nome ou código"
               className="mt-1 h-10 w-full border rounded-lg px-3 text-sm font-bold text-gray-800"
             />
           </label>
           {matches.length > 0 && (
-            <div className="border rounded-lg overflow-hidden">
-              {matches.map((product) => (
-                <button
+            <div className="max-h-56 overflow-auto rounded-lg border">
+              {matches.map((product, index) => (
+                <SuggestionButton
                   key={product.id}
-                  type="button"
+                  active={index === productCursor.index}
                   onClick={() => choose(product)}
-                  className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex justify-between gap-3"
+                  className="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm"
                 >
-                  <span className="truncate uppercase font-bold text-gray-800">{product.name}</span>
-                  <span className="shrink-0 text-gray-500">
+                  <span className="truncate font-bold uppercase">{product.name}</span>
+                  <span className="shrink-0">
                     {qtyLabel(stockOf(product))} {product.unit}
                   </span>
-                </button>
+                </SuggestionButton>
               ))}
             </div>
           )}

@@ -134,7 +134,9 @@ export function DeliveryDesk({
                 <p className="text-xs text-gray-500">{order.address}</p>
                 <p className="text-xs text-gray-500">{order.phone}</p>
                 <p className="mt-1 text-xs font-bold text-gray-600">
-                  {order.items.length} {order.items.length === 1 ? "item" : "itens"} · {order.paymentLabel} ·{" "}
+                  {order.items.length} {order.items.length === 1 ? "item" : "itens"} · {order.paymentLabel}
+                  {order.pixPrepaid ? " já pago" : ""}
+                  {order.outForDelivery ? " · saiu" : ""} ·{" "}
                   {(order.total / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                 </p>
               </button>

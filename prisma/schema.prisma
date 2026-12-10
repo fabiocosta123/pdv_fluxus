@@ -147,15 +147,28 @@ model DeliveryOrder {
   address       String
   note          String?
   deliveryFee   Int            @default(0)
-  cashReceived  Int?
-  paymentMethod PaymentMethod
-  saleId        String?        @unique
+  cashReceived    Int?
+  paymentMethod   PaymentMethod
+  externalOrderId String?        @unique
+  pixPrepaid      Boolean        @default(false)
+  outForDelivery  Boolean        @default(false)
+  saleId          String?        @unique
   sale          Sale?          @relation(fields: [saleId], references: [id], onDelete: SetNull)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   items         DeliveryOrderItem[]
 
   @@index([status, createdAt])
+}
+
+model DeliveryPixCharge {
+  externalOrderId String    @id
+  chargeId        String    @unique
+  amount          Int
+  copyPaste       String
+  qrPayload       String
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
 }
 
 model DeliveryOrderItem {

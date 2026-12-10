@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
 import { ReceiptPageStyle, SaleReceipt } from "@/app/components/SaleReceipt";
+import { SuggestionButton, useSuggestionCursor } from "@/app/components/SuggestionButton";
 import { money } from "@/app/finance/format";
 import { STORE_DEFAULTS } from "@/modules/settings/defaults";
 import { loadCatalog, rememberCatalogStocks } from "@/app/lib/catalog-cache";
@@ -221,6 +222,7 @@ export default function SalesPage() {
       )
       .slice(0, 8);
   }, [products, search]);
+  const productCursor = useSuggestionCursor(matches.length);
 
   const editedTotal = lines.reduce((sum, line) => {
     const quantity = parseQty(line.quantity);
@@ -685,22 +687,29 @@ export default function SalesPage() {
               <div>
                 <input
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    productCursor.setIndex(-1);
+                  }}
+                  onKeyDown={(event) => {
+                    const action = productCursor.onKeyDown(event);
+                    if (action === "enter") addProduct(matches[productCursor.index]);
+                  }}
                   placeholder="Adicionar produto"
                   className="w-full border rounded-lg px-3 py-2 text-sm"
                 />
                 {matches.length > 0 && (
-                  <div className="border rounded-lg mt-1 overflow-hidden">
-                    {matches.map((product) => (
-                      <button
+                  <div className="border rounded-lg mt-1 max-h-56 overflow-auto">
+                    {matches.map((product, index) => (
+                      <SuggestionButton
                         key={product.id}
-                        type="button"
+                        active={index === productCursor.index}
                         onClick={() => addProduct(product)}
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex justify-between gap-3"
+                        className="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm"
                       >
                         <span className="truncate">{product.name}</span>
-                        <span className="font-bold shrink-0">{money(product.price)}</span>
-                      </button>
+                        <span className="shrink-0 font-bold">{money(product.price)}</span>
+                      </SuggestionButton>
                     ))}
                   </div>
                 )}

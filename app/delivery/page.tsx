@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Bike } from "lucide-react";
 import { toast } from "sonner";
 import { DeliverySlip } from "@/app/components/DeliverySlip";
+import { SuggestionButton, useSuggestionCursor } from "@/app/components/SuggestionButton";
 import { MoneyInput } from "@/app/components/MoneyInput";
 import { loadCatalog } from "@/app/lib/catalog-cache";
 import { rememberDeliveryOrder, useDeliveryAlert } from "@/app/lib/delivery-alert";
@@ -23,6 +24,16 @@ type CatalogProduct = {
 };
 
 type Line = { productId: string; name: string; price: number; quantity: string };
+type KnownCustomer = { name: string; phone: string; address: string };
+
+function fold(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 const PAYMENTS = [
   { id: "MONEY", label: "Dinheiro" },
@@ -49,6 +60,8 @@ export default function DeliveryPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [customers, setCustomers] = useState<KnownCustomer[]>([]);
+  const [nameOpen, setNameOpen] = useState(false);
   const [note, setNote] = useState("");
   const [deliveryFee, setDeliveryFee] = useState(0);
   const [cashReceived, setCashReceived] = useState(0);
@@ -68,6 +81,7 @@ export default function DeliveryPage() {
       if (result.ok) setProducts(result.data.filter((product) => product.isActive !== false));
     });
     void loadOrders();
+    void loadCustomers();
   }, []);
 
   useEffect(() => {
@@ -75,6 +89,25 @@ export default function DeliveryPage() {
     const timer = window.setTimeout(() => window.print(), 200);
     return () => window.clearTimeout(timer);
   }, [slip]);
+
+  async function loadCustomers() {
+    const response = await fetch("/api/delivery/customers");
+    const data = await response.json().catch(() => []);
+    if (response.ok && Array.isArray(data)) setCustomers(data);
+  }
+
+  const customerMatches = useMemo(() => {
+    const term = fold(name);
+    const list = term ? customers.filter((customer) => fold(customer.name).includes(term)) : customers;
+    return list.slice(0, 6);
+  }, [customers, name]);
+
+  function chooseCustomer(customer: KnownCustomer) {
+    setName(customer.name);
+    setPhone(customer.phone);
+    setAddress(customer.address);
+    setNameOpen(false);
+  }
 
   async function loadOrders() {
     const response = await fetch("/api/delivery");
@@ -92,6 +125,7 @@ export default function DeliveryPage() {
       )
       .slice(0, 8);
   }, [products, search]);
+  const productCursor = useSuggestionCursor(matches.length);
 
   const productsTotal = lines.reduce((sum, line) => {
     const quantity = parseQty(line.quantity) ?? 0;
@@ -156,9 +190,24 @@ export default function DeliveryPage() {
     setLines([]);
     setFilter("ABERTO");
     await loadOrders();
+    await loadCustomers();
   }
 
-  async function changeStatus(order: DeliveryOrderView, status: "ENTREGUE" | "CANCELADO") {
+  function confirmCancel(order: DeliveryOrderView) {
+    toast(`Cancelar o pedido de ${order.customerName}?`, {
+      action: {
+        label: "SIM, CANCELAR",
+        onClick: () => void changeStatus(order, "CANCELADO"),
+      },
+      cancel: {
+        label: "NÃO",
+        onClick: () => toast.dismiss(),
+      },
+      duration: 10000,
+    });
+  }
+
+  async function changeStatus(order: DeliveryOrderView, status: "ENTREGUE" | "CANCELADO" | "SAIU") {
     const response = await fetch(`/api/delivery/${order.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -169,7 +218,13 @@ export default function DeliveryPage() {
       toast.error(data.error || "Não foi possível atualizar o pedido");
       return;
     }
-    toast.success(status === "ENTREGUE" ? "Pedido marcado como entregue." : "Pedido cancelado.");
+    toast.success(
+      status === "SAIU"
+        ? "O cliente foi avisado que o pedido saiu para entrega."
+        : status === "ENTREGUE"
+          ? "Pedido marcado como entregue."
+          : "Pedido cancelado.",
+    );
     await loadOrders();
   }
 
@@ -201,9 +256,45 @@ export default function DeliveryPage() {
           }}
         >
           <h2 className="font-black text-gray-800">Novo pedido</h2>
-          <label className="block text-xs font-bold text-gray-500">
+          <label className="relative block text-xs font-bold text-gray-500">
             Nome
-            <input required value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" />
+            <input
+              required
+              autoComplete="off"
+              value={name}
+              onFocus={() => setNameOpen(true)}
+              onBlur={() => window.setTimeout(() => setNameOpen(false), 150)}
+              onChange={(event) => {
+                setName(event.target.value);
+                setNameOpen(true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && nameOpen && customerMatches[0]) {
+                  event.preventDefault();
+                  chooseCustomer(customerMatches[0]);
+                }
+              }}
+              className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
+            />
+            {nameOpen && customerMatches.length > 0 && (
+              <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border bg-white shadow-lg">
+                {customerMatches.map((customer) => (
+                  <li key={`${customer.name}-${customer.phone}`}>
+                    <button
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => chooseCustomer(customer)}
+                      className="w-full px-3 py-2 text-left hover:bg-rose-50"
+                    >
+                      <span className="block text-sm font-black text-gray-800">{customer.name}</span>
+                      <span className="block text-xs font-semibold text-gray-500">
+                        {customer.phone} · {customer.address}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </label>
           <label className="block text-xs font-bold text-gray-500">
             Telefone
@@ -225,22 +316,29 @@ export default function DeliveryPage() {
             <p className="text-xs font-bold text-gray-500 mb-2">Produtos</p>
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                productCursor.setIndex(-1);
+              }}
+              onKeyDown={(event) => {
+                const action = productCursor.onKeyDown(event);
+                if (action === "enter") addProduct(matches[productCursor.index]);
+              }}
               placeholder="Nome ou código de barras"
               className="w-full rounded-xl border px-3 py-2 text-sm"
             />
             {matches.length > 0 && (
-              <div className="mt-2 overflow-hidden rounded-xl border">
-                {matches.map((product) => (
-                  <button
+              <div className="mt-2 max-h-56 overflow-auto rounded-xl border">
+                {matches.map((product, index) => (
+                  <SuggestionButton
                     key={product.id}
-                    type="button"
+                    active={index === productCursor.index}
                     onClick={() => addProduct(product)}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-rose-50"
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-sm"
                   >
                     <span>{product.name}</span>
                     <span className="font-bold">{money(product.price)}</span>
-                  </button>
+                  </SuggestionButton>
                 ))}
               </div>
             )}
@@ -347,6 +445,8 @@ export default function DeliveryPage() {
               </div>
               <p className="mt-2 text-xs font-bold uppercase text-rose-600">
                 {order.source === "APP" ? "Aplicativo" : "Balcão"} · {order.paymentLabel}
+                {order.pixPrepaid ? " já pago" : ""}
+                {order.outForDelivery ? " · saiu para entrega" : ""}
                 {order.deliveryFee > 0 ? ` · entrega ${money(order.deliveryFee)}` : ""}
               </p>
               {order.note.trim() && <p className="mt-1 text-sm text-gray-600">Obs: {order.note}</p>}
@@ -362,18 +462,25 @@ export default function DeliveryPage() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={() => setSlip(order)} className="rounded-xl border px-3 py-2 text-xs font-black">
-                  Imprimir
-                </button>
-                {order.status === "ABERTO" && (
-                  <button type="button" onClick={() => void changeStatus(order, "CANCELADO")} className="rounded-xl border px-3 py-2 text-xs font-black text-red-600">
-                    Cancelar
+              <div className="mt-4 flex items-center gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setSlip(order)} className="rounded-xl border px-3 py-2 text-xs font-black">
+                    Imprimir
                   </button>
-                )}
-                {order.status === "PAGO" && (
-                  <button type="button" onClick={() => void changeStatus(order, "ENTREGUE")} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white">
-                    Marcar entregue
+                  {!order.outForDelivery && (order.status === "ABERTO" || order.status === "PAGO") && (
+                    <button type="button" onClick={() => void changeStatus(order, "SAIU")} className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-black text-white">
+                      Saiu para Entrega
+                    </button>
+                  )}
+                  {order.status === "PAGO" && (
+                    <button type="button" onClick={() => void changeStatus(order, "ENTREGUE")} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white">
+                      Marcar entregue
+                    </button>
+                  )}
+                </div>
+                {order.status === "ABERTO" && (
+                  <button type="button" onClick={() => confirmCancel(order)} className="ml-auto shrink-0 rounded-xl border px-3 py-2 text-xs font-black text-red-600">
+                    Cancelar
                   </button>
                 )}
               </div>

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { SuggestionButton } from "@/app/components/SuggestionButton";
 import { CashierModal } from "../components/CashierModal";
 import { CartTable } from "./components/CartTable";
 import { PaymentModal } from "./components/PaymentModal";
@@ -113,6 +114,8 @@ export default function PDVPage() {
     address: string;
     note: string;
     deliveryFee: number;
+    pixPrepaid?: boolean;
+    lockedPrices?: boolean;
   } | null>(null);
   const [loadedOrderId, setLoadedOrderId] = useState<string | null>(null);
   const [deliveryDesk, setDeliveryDesk] = useState<null | "form" | "orders">(null);
@@ -141,10 +144,10 @@ export default function PDVPage() {
           shelfPrice: item.price,
           quantity: item.quantity,
         })),
-        offers,
-        customerName: customer?.name,
+        offers: deliveryDraft?.lockedPrices ? [] : offers,
+        customerName: deliveryDraft?.lockedPrices ? null : customer?.name,
       }),
-    [cart, offers, customer],
+    [cart, offers, customer, deliveryDraft?.lockedPrices],
   );
   const deliveryFee = quote.internal ? 0 : Math.max(0, deliveryDraft?.deliveryFee ?? 0);
   const total = quote.total + deliveryFee;
@@ -156,6 +159,11 @@ export default function PDVPage() {
       discount: line?.discount ?? 0,
     };
   });
+  useEffect(() => {
+    if (!loadedOrderId || !deliveryDraft?.pixPrepaid || total <= 0) return;
+    setPayments((current) => (current.length > 0 ? current : [{ method: "PIX", value: total }]));
+  }, [loadedOrderId, deliveryDraft?.pixPrepaid, total]);
+
   const totalPaid = payments.reduce((acc, p) => acc + p.value, 0);
   const remaingBalance = Math.max(0, total - totalPaid);
   const change = totalPaid > total ? totalPaid - total : 0;
@@ -776,9 +784,10 @@ export default function PDVPage() {
       toast.error("Finalize ou cancele a venda atual antes de puxar o pedido");
       return;
     }
+    const locked = order.source === "APP";
     const lines = order.items.map((item) => {
       const known = catalog.find((product) => product.id === item.productId);
-      const price = known?.price ?? item.price;
+      const price = locked ? item.price : (known?.price ?? item.price);
       return {
         id: item.productId,
         name: known?.name ?? item.name,
@@ -791,6 +800,7 @@ export default function PDVPage() {
         subtotal: Math.round(item.quantity * price),
       };
     });
+    setPayments([]);
     setCart(lines);
     setDeliveryDraft({
       customerName: order.customerName,
@@ -798,13 +808,17 @@ export default function PDVPage() {
       address: order.address,
       note: order.note,
       deliveryFee: order.deliveryFee,
+      pixPrepaid: order.pixPrepaid,
+      lockedPrices: locked,
     });
     setLoadedOrderId(order.id);
     setDeliveryDesk(null);
     toast.success(
-      order.cashReceived
-        ? `Pedido de ${order.customerName}. Troco para ${(order.cashReceived / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
-        : `Pedido de ${order.customerName}. Pagamento: ${order.paymentLabel}`,
+      order.pixPrepaid
+        ? `Pedido de ${order.customerName}. Pix já pago, confirme no caixa.`
+        : order.cashReceived
+          ? `Pedido de ${order.customerName}. Troco para ${(order.cashReceived / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+          : `Pedido de ${order.customerName}. Pagamento: ${order.paymentLabel}`,
     );
   };
 
@@ -1124,15 +1138,13 @@ export default function PDVPage() {
                   <ul className="absolute left-0 right-0 top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl">
                     {suggestions.map((product, index) => (
                       <li key={product.id}>
-                        <button
-                          type="button"
+                        <SuggestionButton
+                          active={index === highlightedIndex}
                           onPointerDown={(event) => {
                             event.preventDefault();
                             commitFoundProduct(product);
                           }}
-                          className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left ${
-                            index === highlightedIndex ? "bg-blue-50" : "hover:bg-gray-50"
-                          }`}
+                          className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
                         >
                           <span className="font-bold uppercase text-gray-800">
                             {product.name}
@@ -1143,7 +1155,7 @@ export default function PDVPage() {
                               currency: "BRL",
                             })}
                           </span>
-                        </button>
+                        </SuggestionButton>
                       </li>
                     ))}
                     {suggestions.length > 1 && highlightedIndex < 0 && (
@@ -1270,6 +1282,7 @@ export default function PDVPage() {
                   {deliveryDraft.deliveryFee > 0
                     ? ` · entrega ${(deliveryDraft.deliveryFee / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
                     : ""}
+                  {deliveryDraft.pixPrepaid ? " · Pix já pago" : ""}
                 </span>
               )}
               {quote.discount > 0 && (

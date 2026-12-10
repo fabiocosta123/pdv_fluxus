@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { SuggestionButton } from "@/app/components/SuggestionButton";
 import { foldSupplierName } from "@/modules/catalog/supplier";
 
 export function SupplierNameField({
@@ -106,16 +107,14 @@ export function SupplierNameField({
         <ul className="absolute top-full right-16 left-0 z-20 mt-1 max-h-56 overflow-auto rounded-2xl border border-gray-100 bg-white shadow-lg">
           {matches.map((name, index) => (
             <li key={name}>
-              <button
-                type="button"
+              <SuggestionButton
+                active={index === active}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(name)}
-                className={`w-full px-4 py-3 text-left text-sm font-bold ${
-                  index === active ? "bg-blue-50 text-blue-700" : "text-gray-700"
-                }`}
+                className="w-full px-4 py-3 text-left text-sm font-bold"
               >
                 {name}
-              </button>
+              </SuggestionButton>
             </li>
           ))}
         </ul>

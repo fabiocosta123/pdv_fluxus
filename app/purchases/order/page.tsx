@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { MoneyInput } from "@/app/components/MoneyInput";
+import { SuggestionButton, useSuggestionCursor } from "@/app/components/SuggestionButton";
 import { money, showDate } from "@/app/finance/format";
 import { marginPercent, priceGroup } from "@/modules/catalog/margin";
 import { normalizeUnit } from "@/modules/catalog/units";
@@ -141,6 +142,7 @@ export default function PurchaseOrderPage() {
       })
       .slice(0, 8);
   }, [lines, products, query]);
+  const productCursor = useSuggestionCursor(matches.length);
 
   const quoted = lines.map((line) => {
     const quantity = parseQty(line.quantityText);
@@ -334,23 +336,30 @@ export default function PurchaseOrderPage() {
             <input
               id="order-product-search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                productCursor.setIndex(-1);
+              }}
+              onKeyDown={(event) => {
+                const action = productCursor.onKeyDown(event);
+                if (action === "enter") addProduct(matches[productCursor.index]);
+              }}
               placeholder="Nome ou código de barras"
               className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
               autoComplete="off"
             />
             {matches.length > 0 && (
-              <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border bg-white shadow-lg">
-                {matches.map((product) => (
+              <ul className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-xl border bg-white shadow-lg">
+                {matches.map((product, index) => (
                   <li key={product.id}>
-                    <button
-                      type="button"
+                    <SuggestionButton
+                      active={index === productCursor.index}
                       onClick={() => addProduct(product)}
-                      className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left hover:bg-gray-50"
+                      className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
                     >
-                      <span className="font-bold text-gray-800">{product.name}</span>
-                      <span className="text-xs text-gray-400">{product.barCode}</span>
-                    </button>
+                      <span className="font-bold">{product.name}</span>
+                      <span className="text-xs">{product.barCode}</span>
+                    </SuggestionButton>
                   </li>
                 ))}
               </ul>

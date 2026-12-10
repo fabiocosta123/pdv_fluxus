@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, Printer, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { SuggestionButton, useSuggestionCursor } from "@/app/components/SuggestionButton";
 import { loadCatalog } from "@/app/lib/catalog-cache";
 import { money } from "@/app/finance/format";
 import { A4_PER_PAGE, downloadA4Labels } from "@/modules/labels/a4-pdf";
@@ -73,6 +74,7 @@ export default function PriceLabelsPage() {
       )
       .slice(0, 8);
   }, [products, search]);
+  const productCursor = useSuggestionCursor(matches.length);
 
   function chooseSize(next: LabelSizeId) {
     setSize(next);
@@ -226,25 +228,32 @@ export default function PriceLabelsPage() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                productCursor.setIndex(-1);
+              }}
+              onKeyDown={(event) => {
+                const action = productCursor.onKeyDown(event);
+                if (action === "enter") addProduct(matches[productCursor.index]);
+              }}
               placeholder="Buscar produto por nome ou código de barras"
               className="w-full pl-11 pr-4 py-4 bg-white rounded-2xl outline-none border-2 border-transparent focus:border-blue-500"
             />
             {matches.length > 0 && (
-              <div className="absolute z-10 mt-2 w-full bg-white rounded-2xl border shadow-lg overflow-hidden">
-                {matches.map((product) => (
-                  <button
+              <div className="absolute z-10 mt-2 max-h-56 w-full overflow-auto rounded-2xl border bg-white shadow-lg">
+                {matches.map((product, index) => (
+                  <SuggestionButton
                     key={product.id}
-                    type="button"
+                    active={index === productCursor.index}
                     onClick={() => addProduct(product)}
-                    className="w-full px-4 py-3 text-left hover:bg-blue-50 flex items-center justify-between gap-3"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
                   >
                     <span>
-                      <span className="block font-bold text-gray-800 uppercase">{product.name}</span>
-                      <span className="text-xs text-gray-400 font-mono">{product.barCode || "Sem código"}</span>
+                      <span className="block font-bold uppercase">{product.name}</span>
+                      <span className="font-mono text-xs">{product.barCode || "Sem código"}</span>
                     </span>
-                    <span className="font-black text-sm">{money(product.price)}</span>
-                  </button>
+                    <span className="text-sm font-black">{money(product.price)}</span>
+                  </SuggestionButton>
                 ))}
               </div>
             )}

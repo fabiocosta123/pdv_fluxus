@@ -1,0 +1,26 @@
+name: Atualizar banco do pdv-fluxus
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Aplicar colunas do delivery no Neon de produção
+        run: node scripts/apply-neon-schema.mjs
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}

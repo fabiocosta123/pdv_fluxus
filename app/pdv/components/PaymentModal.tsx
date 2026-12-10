@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { SuggestionButton } from "@/app/components/SuggestionButton";
 import { MoneyInput } from "../../components/MoneyInput";
 import { formatDocument, onlyDigits } from "@/modules/customers/document";
 import type { CustomerRecord } from "@/modules/customers/types";
@@ -307,18 +308,16 @@ export const PaymentModal = ({
                     <ul className="bg-white border rounded-lg max-h-48 overflow-y-auto">
                       {results.map((item, index) => (
                         <li key={item.id}>
-                          <button
-                            type="button"
-                            className={`w-full text-left px-3 py-2 text-sm font-bold ${
-                              index === highlightedIndex ? "bg-blue-50" : "hover:bg-blue-50"
-                            }`}
+                          <SuggestionButton
+                            active={index === highlightedIndex}
+                            className="w-full px-3 py-3 text-left text-sm font-bold"
                             onPointerDown={(event) => {
                               event.preventDefault();
                               chooseCustomer(item);
                             }}
                           >
                             {customerLabel(item)}
-                          </button>
+                          </SuggestionButton>
                         </li>
                       ))}
                     </ul>

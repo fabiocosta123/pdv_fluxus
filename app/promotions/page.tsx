@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { MoneyInput } from "@/app/components/MoneyInput";
+import { SuggestionButton, useSuggestionCursor } from "@/app/components/SuggestionButton";
 import { money, showDate } from "@/app/finance/format";
 import { marginPercent } from "@/modules/catalog/margin";
 import { loadCatalog } from "@/app/lib/catalog-cache";
@@ -113,6 +114,7 @@ export default function PromotionsPage() {
       })
       .slice(0, 8);
   }, [products, query, selected]);
+  const productCursor = useSuggestionCursor(matches.length);
 
   const chosen = selected
     .map((id) => products.find((product) => product.id === id))
@@ -235,26 +237,38 @@ export default function PromotionsPage() {
               Produtos
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  productCursor.setIndex(-1);
+                }}
+                onKeyDown={(event) => {
+                  const action = productCursor.onKeyDown(event);
+                  if (action !== "enter") return;
+                  const product = matches[productCursor.index];
+                  setSelected((current) => [...current, product.id]);
+                  setQuery("");
+                  productCursor.setIndex(-1);
+                }}
                 className="mt-1 block w-full rounded-xl border px-3 py-3 text-sm font-bold text-gray-800"
                 placeholder="Nome ou código de barras"
               />
             </label>
             {matches.length > 0 && (
-              <ul className="mt-2 overflow-hidden rounded-xl border bg-white">
-                {matches.map((product) => (
+              <ul className="mt-2 max-h-56 overflow-auto rounded-xl border bg-white">
+                {matches.map((product, index) => (
                   <li key={product.id}>
-                    <button
-                      type="button"
+                    <SuggestionButton
+                      active={index === productCursor.index}
                       onClick={() => {
                         setSelected((current) => [...current, product.id]);
                         setQuery("");
+                        productCursor.setIndex(-1);
                       }}
-                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-gray-50"
+                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm"
                     >
-                      <span className="truncate font-bold text-gray-800">{product.name}</span>
+                      <span className="truncate font-bold">{product.name}</span>
                       <span className="shrink-0 font-black">{money(product.price)}</span>
-                    </button>
+                    </SuggestionButton>
                   </li>
                 ))}
               </ul>

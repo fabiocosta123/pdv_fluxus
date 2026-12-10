@@ -10,6 +10,8 @@ export type DeliveryOrderView = {
   note: string;
   deliveryFee: number;
   cashReceived: number | null;
+  pixPrepaid: boolean;
+  outForDelivery: boolean;
   change: number;
   total: number;
   createdAt: string;

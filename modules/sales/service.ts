@@ -1,6 +1,7 @@
 import { LedgerEntryType, PaymentMethod, SaleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chargeCustomerWallet } from "@/modules/customers/service";
+import { notifyDeliveryStatus } from "@/modules/delivery/notify";
 import { attachDeliveryToSale, reopenDeliveryForSale } from "@/modules/delivery/service";
 import { catalogStamp, invalidateCatalogStamp } from "@/modules/catalog/service";
 import { calendarDay, customerBenefit, quoteSale } from "@/modules/promotions/pricing";
@@ -73,6 +74,20 @@ export async function createSale(input: unknown) {
       quantity: number;
     }[] = [];
 
+    const pendingDelivery = data.deliveryOrderId
+      ? await tx.deliveryOrder.findUnique({
+          where: { id: data.deliveryOrderId },
+          include: { items: { select: { productId: true, price: true } } },
+        })
+      : null;
+    if (data.deliveryOrderId && (!pendingDelivery || pendingDelivery.status !== "ABERTO")) {
+      throw new AppError("Esse pedido de entrega não está aberto", 409);
+    }
+    const appPrices =
+      pendingDelivery?.source === "APP"
+        ? new Map(pendingDelivery.items.map((item) => [item.productId, item.price]))
+        : null;
+
     for (const [productId, quantity] of quantities) {
       const product = await tx.product.findUnique({
         where: { id: productId },
@@ -100,7 +115,7 @@ export async function createSale(input: unknown) {
       drafts.push({
         productId: product.id,
         name: product.name,
-        shelfPrice: product.price,
+        shelfPrice: appPrices?.get(product.id) ?? product.price,
         quantity,
       });
     }
@@ -123,20 +138,14 @@ export async function createSale(input: unknown) {
       customerName = customer.name;
     }
 
-    const offers = await activeOffers(tx, calendarDay());
-    const internal = customerBenefit(customerName) === "INTERNO";
-    const quote = quoteSale({ lines: drafts, offers, customerName });
+    const offers = appPrices ? [] : await activeOffers(tx, calendarDay());
+    const pricedName = appPrices ? null : customerName;
+    const internal = customerBenefit(pricedName) === "INTERNO";
+    const quote = quoteSale({ lines: drafts, offers, customerName: pricedName });
     const lines = quote.lines;
     let deliveryFee = data.delivery?.deliveryFee ?? 0;
-    if (data.deliveryOrderId && !data.delivery) {
-      const pending = await tx.deliveryOrder.findUnique({
-        where: { id: data.deliveryOrderId },
-        select: { deliveryFee: true, status: true },
-      });
-      if (!pending || pending.status !== "ABERTO") {
-        throw new AppError("Esse pedido de entrega não está aberto", 409);
-      }
-      deliveryFee = pending.deliveryFee;
+    if (pendingDelivery && !data.delivery) {
+      deliveryFee = pendingDelivery.deliveryFee;
     }
     const total = internal ? 0 : quote.total + deliveryFee;
 
@@ -212,6 +221,13 @@ export async function createSale(input: unknown) {
       items: lines,
     };
   });
+  if (data.deliveryOrderId) {
+    const linked = await prisma.deliveryOrder.findUnique({
+      where: { id: data.deliveryOrderId },
+      select: { id: true, externalOrderId: true, status: true },
+    });
+    if (linked?.status === "ENTREGUE") notifyDeliveryStatus(linked);
+  }
   return {
     ...sale,
     previousStamp,
@@ -288,6 +304,10 @@ export async function cancelSale(id: string) {
         data: { stock: { increment: item.quantity } },
       });
     }
+    const reopened = await tx.deliveryOrder.findFirst({
+      where: { saleId: sale.id },
+      select: { id: true, externalOrderId: true },
+    });
     await reopenDeliveryForSale(tx, sale.id);
     invalidateCatalogStamp();
 
@@ -326,10 +346,22 @@ export async function cancelSale(id: string) {
       id: sale.id,
       status: SaleStatus.CANCELED,
       productIds: sale.items.map((item) => item.productId),
+      reopened,
     };
   });
-  const { productIds, ...sale } = canceled;
-  return { ...sale, previousStamp, ...(await freshCatalog(productIds)) };
+  if (canceled.reopened?.externalOrderId) {
+    notifyDeliveryStatus({
+      id: canceled.reopened.id,
+      externalOrderId: canceled.reopened.externalOrderId,
+      status: "ABERTO",
+    });
+  }
+  return {
+    id: canceled.id,
+    status: canceled.status,
+    previousStamp,
+    ...(await freshCatalog(canceled.productIds)),
+  };
 }
 
 const STORE_TIMEZONE = "America/Sao_Paulo";
