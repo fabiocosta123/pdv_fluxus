@@ -139,21 +139,38 @@ model SaleItem {
 }
 
 model DeliveryOrder {
-  id            String         @id @default(cuid())
-  source        DeliverySource @default(BALCAO)
-  status        DeliveryStatus @default(ABERTO)
-  customerName  String
-  phone         String
-  address       String
-  note          String?
-  deliveryFee   Int            @default(0)
-  cashReceived  Int?
-  paymentMethod PaymentMethod
-  saleId        String?        @unique
-  sale          Sale?          @relation(fields: [saleId], references: [id], onDelete: SetNull)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  items         DeliveryOrderItem[]
+  id              String         @id @default(cuid())
+  source          DeliverySource @default(BALCAO)
+  status          DeliveryStatus @default(ABERTO)
+  externalOrderId String?        @unique
+  pixPrepaid      Boolean        @default(false)
+  customerName    String
+  phone           String
+  address         String
+  note            String?
+  deliveryFee     Int            @default(0)
+  cashReceived    Int?
+  paymentMethod   PaymentMethod
+  saleId          String?        @unique
+  sale            Sale?          @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  items           DeliveryOrderItem[]
+
+  @@index([status, createdAt])
+}
+
+/// MyCredit PIX charge created for the Delivery APP channel (keyed by Delivery externalOrderId).
+model DeliveryPixCharge {
+  id              String    @id @default(cuid())
+  externalOrderId String    @unique
+  providerRef     String
+  amountCents     Int
+  copyPaste       String
+  expiresAt       DateTime?
+  status          String    @default("pending")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([status, createdAt])
 }
