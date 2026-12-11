@@ -113,16 +113,72 @@ function photoOf(record) {
 }
 
 async function findByBarcode(code) {
-  const digits = String(code || "").replace(/\D/g, "");
-  if (![8, 12, 13, 14].includes(digits.length)) return null;
-  const body = await readJson(
-    `https://world.openfoodfacts.org/api/v2/product/${digits}.json?fields=code,product_name,brands,image_front_url,image_url`,
-  );
-  if (!body || body.status === 0) return null;
-  return photoOf(body.product || body);
+  try {
+    const digits = String(code || "").replace(/\D/g, "");
+    if (![8, 12, 13, 14].includes(digits.length)) return null;
+    const body = await readJson(
+      `https://world.openfoodfacts.org/api/v2/product/${digits}.json?fields=code,product_name,brands,image_front_url,image_url`,
+    );
+    if (!body || body.status === 0) return null;
+    return photoOf(body.product || body);
+  } catch {
+    return null;
+  }
+}
+
+const browserHeaders = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+  "Accept-Language": "pt-BR,pt;q=0.9",
+};
+
+async function findOnWeb(name) {
+  const query = String(name || "").replace(/\s+/g, " ").trim();
+  if (query.length < 3) return null;
+  try {
+    const page = await fetch(`https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`, {
+      headers: { ...browserHeaders, Accept: "text/html" },
+      signal: AbortSignal.timeout(20000),
+    });
+    const html = await page.text();
+    const token = html.match(/vqd=["']([^"']+)["']/) || html.match(/vqd=([\d-]+)/);
+    if (!token) return null;
+    const images = await fetch(
+      `https://duckduckgo.com/i.js?l=br-pt&o=json&q=${encodeURIComponent(query)}&vqd=${encodeURIComponent(token[1])}`,
+      {
+        headers: { ...browserHeaders, Accept: "application/json", Referer: "https://duckduckgo.com/" },
+        signal: AbortSignal.timeout(20000),
+      },
+    );
+    if (!images.ok) return null;
+    const body = await images.json();
+    const results = (Array.isArray(body.results) ? body.results : []).filter((item) => {
+      return typeof item.image === "string"
+        && item.image.startsWith("https://")
+        && Number(item.width) >= 200
+        && Number(item.height) >= 200;
+    });
+    const tokens = distinctive(query).filter((item) => item.length >= 4);
+    const titled = tokens.length
+      ? results.filter((item) => tokens.some((token) => fold(item.title || "").includes(token)))
+      : results;
+    const chosen = titled[0] || results[0];
+    if (!chosen) return null;
+    const urls = (titled.length ? titled : results).slice(0, 4).map((item) => item.image);
+    return { url: chosen.image, fallbacks: urls.slice(1), name: chosen.title || query, brands: "" };
+  } catch {
+    return null;
+  }
 }
 
 async function findByName(name) {
+  try {
+    return await searchByName(name);
+  } catch {
+    return null;
+  }
+}
+
+async function searchByName(name) {
   const query = String(name || "").replace(/\s+/g, " ").trim();
   if (query.length < 3) return null;
   const words = distinctive(query).join(" ");
@@ -143,14 +199,14 @@ async function findByName(name) {
 }
 
 async function downloadPhoto(url) {
-  const response = await fetch(url, {
-    headers: { "User-Agent": userAgent, Accept: "image/*" },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!response.ok) return null;
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length < 800 || bytes.length > 6 * 1024 * 1024) return null;
   try {
+    const response = await fetch(url, {
+      headers: { ...browserHeaders, Accept: "image/avif,image/webp,image/*,*/*" },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) return null;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length < 800 || bytes.length > 8 * 1024 * 1024) return null;
     return await sharp(bytes, { failOn: "error", limitInputPixels: 40_000_000 })
       .rotate()
       .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
@@ -229,7 +285,7 @@ async function main() {
     return;
   }
 
-  const counts = { codigo: 0, nome: 0, sem: 0, falha: 0 };
+  const counts = { codigo: 0, nome: 0, web: 0, sem: 0, falha: 0 };
   await withConnection(async (client) => {
     await ensureColumn(client);
     const products = await client.query(
@@ -250,12 +306,21 @@ async function main() {
           photo = await findByName(product.name);
         }
         if (!photo) {
+          source = "web";
+          photo = await findOnWeb(product.name);
+        }
+        if (!photo) {
           counts.sem += 1;
           console.log(`sem foto ${product.name}`);
-          await sleep(150);
+          await sleep(200);
           continue;
         }
-        const webp = await downloadPhoto(photo.url);
+        const urls = [photo.url, ...(photo.fallbacks || [])];
+        let webp = null;
+        for (const url of urls) {
+          webp = await downloadPhoto(url);
+          if (webp) break;
+        }
         if (!webp) {
           counts.sem += 1;
           console.log(`sem foto ${product.name}`);
@@ -283,7 +348,7 @@ async function main() {
     }
   });
   console.log(
-    `prontas ${counts.codigo + counts.nome} (codigo ${counts.codigo}, nome ${counts.nome}), sem foto ${counts.sem}, falhas ${counts.falha}`,
+    `prontas ${counts.codigo + counts.nome + counts.web} (codigo ${counts.codigo}, nome ${counts.nome}, internet ${counts.web}), sem foto ${counts.sem}, falhas ${counts.falha}`,
   );
 }
 
