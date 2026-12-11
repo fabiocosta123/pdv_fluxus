@@ -2,6 +2,15 @@ name: Fotos dos produtos do minimercado
 
 on:
   workflow_dispatch:
+    inputs:
+      list_only:
+        description: Só listar os produtos que ainda estão sem foto
+        type: boolean
+        default: false
+      apply_file:
+        description: Arquivo JSON com o endereço da foto de cada produto
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -27,3 +36,5 @@ jobs:
         env:
           PRISMA_SERVICE_TOKEN: ${{ secrets.PRISMA_SERVICE_TOKEN }}
           BLOB_READ_WRITE_TOKEN: ${{ secrets.MINIMERCADO_BLOB_READ_WRITE_TOKEN }}
+          LIST_ONLY: ${{ inputs.list_only && '1' || '' }}
+          APPLY_FILE: ${{ inputs.apply_file }}

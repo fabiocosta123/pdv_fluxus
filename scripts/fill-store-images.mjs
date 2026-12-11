@@ -288,6 +288,21 @@ async function main() {
   const counts = { codigo: 0, nome: 0, web: 0, sem: 0, falha: 0 };
   await withConnection(async (client) => {
     await ensureColumn(client);
+    if (process.env.APPLY_FILE) {
+      const updates = JSON.parse(readFileSync(join(root, process.env.APPLY_FILE), "utf8"));
+      let saved = 0;
+      for (const item of updates) {
+        if (!item?.id || typeof item.imageUrl !== "string" || !item.imageUrl.startsWith("https://")) continue;
+        const result = await client.query(
+          `UPDATE "Product" SET "imageUrl" = $1, "updatedAt" = NOW()
+           WHERE id = $2 AND ("imageUrl" IS NULL OR btrim("imageUrl") = '')`,
+          [item.imageUrl, item.id],
+        );
+        saved += result.rowCount;
+      }
+      console.log(`gravadas ${saved}`);
+      return;
+    }
     const products = await client.query(
       `SELECT id, name, "barCode" AS barcode
        FROM "Product"
@@ -295,6 +310,12 @@ async function main() {
        ORDER BY name`,
     );
     console.log(`produtos sem foto: ${products.rowCount}`);
+    if (process.env.LIST_ONLY === "1") {
+      for (const product of products.rows) {
+        console.log(`${product.id}\t${String(product.name || "").replace(/\s+/g, " ").trim()}`);
+      }
+      return;
+    }
     let index = 0;
     for (const product of products.rows) {
       index += 1;
