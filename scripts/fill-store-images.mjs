@@ -112,6 +112,24 @@ function photoOf(record) {
   };
 }
 
+async function findByBluesoft(code) {
+  try {
+    const digits = String(code || "").replace(/\D/g, "");
+    if (![12, 13, 14].includes(digits.length)) return null;
+    const url = `https://cdn-cosmos.bluesoft.com.br/products/${digits}`;
+    const response = await fetch(url, {
+      headers: { ...browserHeaders, Accept: "image/*" },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) return null;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length < 8000 || bytes[0] === 0x3c) return null;
+    return { url, fallbacks: [], name: "", brands: "" };
+  } catch {
+    return null;
+  }
+}
+
 async function findByBarcode(code) {
   try {
     const digits = String(code || "").replace(/\D/g, "");
@@ -161,7 +179,7 @@ async function findOnWeb(name) {
     const titled = tokens.length
       ? results.filter((item) => tokens.some((token) => fold(item.title || "").includes(token)))
       : results;
-    const chosen = titled[0] || results[0];
+    const chosen = titled[0];
     if (!chosen) return null;
     const urls = (titled.length ? titled : results).slice(0, 4).map((item) => item.image);
     return { url: chosen.image, fallbacks: urls.slice(1), name: chosen.title || query, brands: "" };
@@ -291,16 +309,33 @@ async function main() {
     if (process.env.APPLY_FILE) {
       const updates = JSON.parse(readFileSync(join(root, process.env.APPLY_FILE), "utf8"));
       let saved = 0;
+      let missed = 0;
       for (const item of updates) {
-        if (!item?.id || typeof item.imageUrl !== "string" || !item.imageUrl.startsWith("https://")) continue;
+        if (!item?.id) continue;
+        let imageUrl = typeof item.imageUrl === "string" && item.imageUrl.startsWith("https://") ? item.imageUrl : "";
+        if (!imageUrl && typeof item.sourceUrl === "string" && item.sourceUrl.startsWith("https://")) {
+          const webp = await downloadPhoto(item.sourceUrl);
+          if (!webp) {
+            missed += 1;
+            continue;
+          }
+          const blob = await put(`products/${item.id}/${Date.now()}.webp`, webp, {
+            access: "public",
+            contentType: "image/webp",
+            addRandomSuffix: false,
+          });
+          imageUrl = blob.url;
+        }
+        if (!imageUrl) continue;
         const result = await client.query(
           `UPDATE "Product" SET "imageUrl" = $1, "updatedAt" = NOW()
            WHERE id = $2 AND ("imageUrl" IS NULL OR btrim("imageUrl") = '')`,
-          [item.imageUrl, item.id],
+          [imageUrl, item.id],
         );
         saved += result.rowCount;
+        if (saved % 25 === 0) console.log(`andamento ${saved}`);
       }
-      console.log(`gravadas ${saved}`);
+      console.log(`gravadas ${saved}, sem foto ${missed}`);
       return;
     }
     const products = await client.query(
@@ -322,6 +357,7 @@ async function main() {
       try {
         let source = "codigo";
         let photo = await findByBarcode(product.barcode);
+        if (!photo) photo = await findByBluesoft(product.barcode);
         if (!photo) {
           source = "nome";
           photo = await findByName(product.name);
