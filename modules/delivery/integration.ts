@@ -85,6 +85,7 @@ export async function listAppCatalog() {
       stock: true,
       unit: true,
       priceGroup: true,
+      imageUrl: true,
       isActive: true,
     },
   });
@@ -111,7 +112,7 @@ export async function listAppCatalog() {
         name: product.name,
         description: null,
         category: group.label,
-        imageUrl: null,
+        imageUrl: product.imageUrl,
         listPriceCents: product.price,
         effectivePriceCents: effective,
         stock: product.isActive && Number.isFinite(stock) ? stock : 0,

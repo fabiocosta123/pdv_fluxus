@@ -93,6 +93,7 @@ model Product {
   supplierName      String?
   supplierVisitDays Int?
   priceGroup        String?
+  imageUrl  String?
   isActive  Boolean    @default(true)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
