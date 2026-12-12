@@ -12,6 +12,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const migrations = [
   "20261210120000_delivery_app_orders",
   "20261210160000_delivery_out_for_delivery",
+  "20261210190000_product_image_url",
 ];
 
 function redact(value) {
