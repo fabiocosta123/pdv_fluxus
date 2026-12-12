@@ -19,6 +19,7 @@ import { PRODUCT_UNITS } from "@/modules/catalog/units";
 import { FiscalFields, emptyFiscalDraft, fiscalPayload } from "@/app/inventory/FiscalFields";
 import { SupplierNameField } from "@/app/inventory/SupplierNameField";
 import { SuggestedPrice } from "@/app/inventory/SuggestedPrice";
+import { ProductPhoto, uploadProductPhoto } from "@/app/inventory/ProductPhoto";
 import { classifyProduct, type PriceGroupId } from "@/modules/catalog/margin";
 
 export default function NewInventoryPage() {
@@ -37,6 +38,7 @@ export default function NewInventoryPage() {
   const [priceGroup, setPriceGroup] = useState<PriceGroupId>("outros");
   const [groupLocked, setGroupLocked] = useState(false);
   const [fiscal, setFiscal] = useState(emptyFiscalDraft);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (!groupLocked) setPriceGroup(classifyProduct(productName));
@@ -91,6 +93,18 @@ export default function NewInventoryPage() {
         throw new Error(errorData.error || "Erro ao criar produto");
       }
 
+      const created = await response.json();
+      if (photoFile) {
+        try {
+          await uploadProductPhoto(created.id, photoFile);
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Produto salvo, mas a foto não entrou");
+          router.push(`/inventory/edit/${created.id}`);
+          router.refresh();
+          return;
+        }
+      }
+
       toast.success("Produto cadastrado com sucesso!");
       router.push("/inventory");
       router.refresh();
@@ -133,6 +147,14 @@ export default function NewInventoryPage() {
                 </div>
                 <h2 className="font-black text-gray-800 uppercase tracking-tighter">Identificação Básica</h2>
               </div>
+
+              <ProductPhoto
+                currentUrl={null}
+                file={photoFile}
+                removed={false}
+                onPick={setPhotoFile}
+                onRemove={() => setPhotoFile(null)}
+              />
 
               <div>
                 <label className="text-[10px] font-black uppercase text-gray-400 mb-2 block ml-1">Nome do Produto / Descrição</label>

@@ -211,6 +211,17 @@ export default function InventoryPage() {
                         }`}
                       >
                         <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-gray-100">
+                              {product.imageUrl ? (
+                                <img src={product.imageUrl} alt="" className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-gray-300">
+                                  <Package size={18} />
+                                </div>
+                              )}
+                            </div>
+                            <div>
                           <p className="font-bold text-gray-800 uppercase leading-tight group-hover:text-blue-600 transition-colors">
                             {product.name}
                           </p>
@@ -220,6 +231,8 @@ export default function InventoryPage() {
                           <span className={`ml-2 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-tighter ${product.ncm ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}`}>
                             {product.ncm ? `NCM ${product.ncm}` : "Sem NCM"}
                           </span>
+                            </div>
+                          </div>
                         </td>
                         <td className="px-6 py-4 font-mono text-xs text-gray-400 uppercase">
                           {product.barCode || "---"}

@@ -14,6 +14,7 @@ import {
 } from "@/app/inventory/FiscalFields";
 import { SuggestedPrice } from "@/app/inventory/SuggestedPrice";
 import { SupplierNameField } from "@/app/inventory/SupplierNameField";
+import { ProductPhoto, removeProductPhoto, uploadProductPhoto } from "@/app/inventory/ProductPhoto";
 import { classifyProduct, type PriceGroupId } from "@/modules/catalog/margin";
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +24,9 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const [fiscal, setFiscal] = useState<FiscalDraft>(emptyFiscalDraft);
   const [formData, setFormData] = useState({
     name: "",
@@ -58,6 +62,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
           supplierVisitDays: data.supplierVisitDays ? String(data.supplierVisitDays) : "",
           priceGroup: data.priceGroup || classifyProduct(data.name || ""),
         });
+        setImageUrl(typeof data.imageUrl === "string" ? data.imageUrl : null);
         setFiscal(fiscalDraftFromProduct(data));
       } catch (error) {
         console.error("Erro ao carregar:", error);
@@ -106,6 +111,12 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         throw new Error(errorData?.error || "Erro ao salvar produto");
       }
 
+      if (photoFile) {
+        await uploadProductPhoto(id, photoFile);
+      } else if (photoRemoved && imageUrl) {
+        await removeProductPhoto(id);
+      }
+
       toast.success("Produto atualizado");
       router.push("/inventory");
       router.refresh();
@@ -135,6 +146,20 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
 
       <main className="max-w-3xl mx-auto px-4 py-8">
         <form onSubmit={handleSubmit} className="bg-white rounded-[2.5rem] shadow-sm border p-8 space-y-6">
+          <ProductPhoto
+            currentUrl={imageUrl}
+            file={photoFile}
+            removed={photoRemoved}
+            onPick={(file) => {
+              setPhotoFile(file);
+              setPhotoRemoved(false);
+            }}
+            onRemove={() => {
+              setPhotoFile(null);
+              setPhotoRemoved(true);
+            }}
+          />
+
           {/* Nome */}
           <div>
             <label className="block text-[10px] font-black uppercase text-gray-400 mb-2 ml-1">Nome do Produto</label>
