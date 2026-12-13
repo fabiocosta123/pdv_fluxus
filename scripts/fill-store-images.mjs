@@ -313,6 +313,25 @@ async function main() {
       for (const item of updates) {
         if (!item?.id) continue;
         let imageUrl = typeof item.imageUrl === "string" && item.imageUrl.startsWith("https://") ? item.imageUrl : "";
+        if (!imageUrl && typeof item.file === "string" && item.file && !item.file.includes("..")) {
+          try {
+            const bytes = readFileSync(join(root, item.file));
+            const webp = await sharp(bytes, { failOn: "error", limitInputPixels: 40_000_000 })
+              .rotate()
+              .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+              .webp({ quality: 80 })
+              .toBuffer();
+            const blob = await put(`products/${item.id}/${Date.now()}.webp`, webp, {
+              access: "public",
+              contentType: "image/webp",
+              addRandomSuffix: false,
+            });
+            imageUrl = blob.url;
+          } catch {
+            missed += 1;
+            continue;
+          }
+        }
         if (!imageUrl && typeof item.sourceUrl === "string" && item.sourceUrl.startsWith("https://")) {
           const webp = await downloadPhoto(item.sourceUrl);
           if (!webp) {
