@@ -327,15 +327,30 @@ async function main() {
           imageUrl = blob.url;
         }
         if (!imageUrl) continue;
+        const replace = item.replace === true;
         const result = await client.query(
           `UPDATE "Product" SET "imageUrl" = $1, "updatedAt" = NOW()
-           WHERE id = $2 AND ("imageUrl" IS NULL OR btrim("imageUrl") = '')`,
+           WHERE id = $2 ${replace ? "" : `AND ("imageUrl" IS NULL OR btrim("imageUrl") = '')`}`,
           [imageUrl, item.id],
         );
         saved += result.rowCount;
         if (saved % 25 === 0) console.log(`andamento ${saved}`);
       }
       console.log(`gravadas ${saved}, sem foto ${missed}`);
+      return;
+    }
+    if (process.env.LIST_ALL === "1") {
+      const all = await client.query(
+        `SELECT id, name,
+                ("imageUrl" IS NOT NULL AND btrim("imageUrl") <> '') AS "hasPhoto"
+         FROM "Product"
+         ORDER BY name`,
+      );
+      console.log(`produtos: ${all.rowCount}`);
+      for (const product of all.rows) {
+        const name = String(product.name || "").replace(/\s+/g, " ").trim();
+        console.log(`${product.id}\t${name}\t${product.hasPhoto ? "1" : "0"}`);
+      }
       return;
     }
     const products = await client.query(
