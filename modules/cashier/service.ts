@@ -22,9 +22,6 @@ const sessionInclude = {
     where: { status: "COMPLETED" as const },
     include: { payments: true },
   },
-  ledgerEntries: {
-    where: { type: "PAYMENT" as const },
-  },
   expenses: {
     where: { status: "PAID" as const, method: "MONEY" as const },
   },
@@ -48,13 +45,6 @@ function summarize(session: SessionWithRelations) {
       const label = paymentMethodLabel(payment.method);
       salesByMethod[label] = (salesByMethod[label] ?? 0) + payment.value;
     }
-  }
-
-  for (const entry of session.ledgerEntries) {
-    if (!entry.method || entry.method === "WALLET") continue;
-    const label = paymentMethodLabel(entry.method);
-    const received = entry.amount + entry.interest - entry.discount;
-    salesByMethod[label] = (salesByMethod[label] ?? 0) + received;
   }
 
   const totalAporte = session.movements
