@@ -156,7 +156,7 @@ export async function updateDeliveryStatus(id: string, input: unknown) {
       data: { outForDelivery: true },
       include: { items: true },
     });
-    notifyDeliveryStatus({ ...updated, status: "OUT_FOR_DELIVERY" });
+    await notifyDeliveryStatus({ ...updated, status: "OUT_FOR_DELIVERY" });
     return toOrder(updated);
   }
   if (data.status === "CANCELADO" && order.status !== "ABERTO") {
@@ -170,7 +170,7 @@ export async function updateDeliveryStatus(id: string, input: unknown) {
     data: { status: data.status },
     include: { items: true },
   });
-  notifyDeliveryStatus(updated);
+  await notifyDeliveryStatus(updated);
   return toOrder(updated);
 }
 

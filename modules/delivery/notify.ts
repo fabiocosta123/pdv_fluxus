@@ -6,8 +6,10 @@ type DeliveryNotice = {
   status: string;
 };
 
-export function notifyDeliveryStatus(order: DeliveryNotice) {
-  const base = process.env.DELIVERY_APP_URL?.replace(/\/$/, "");
+export async function notifyDeliveryStatus(order: DeliveryNotice) {
+  const base = (process.env.DELIVERY_APP_URL || process.env.APP_BASE_URL)
+    ?.trim()
+    .replace(/\/$/, "");
   const secret = process.env.PDV_SYNC_SECRET?.trim();
   if (!base || !secret || !order.externalOrderId) return;
 
@@ -21,16 +23,20 @@ export function notifyDeliveryStatus(order: DeliveryNotice) {
   const signature = signDeliveryBody(secret, body, timestamp);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
-  void fetch(`${base}/api/integration/webhooks/pdv`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-timestamp": timestamp,
-      "x-signature": `sha256=${signature}`,
-    },
-    body,
-    signal: controller.signal,
-  })
-    .catch(() => undefined)
-    .finally(() => clearTimeout(timer));
+  try {
+    await fetch(`${base}/api/integration/webhooks/pdv`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-timestamp": timestamp,
+        "x-signature": `sha256=${signature}`,
+      },
+      body,
+      signal: controller.signal,
+    });
+  } catch {
+    // The cashier action is already saved. The customer screen also asks the store.
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -258,6 +258,29 @@ export async function createAppPixCharge(input: unknown) {
   }
 }
 
+export function customerStatusFromStore(order: { status: string; outForDelivery: boolean }) {
+  if (order.status === "CANCELADO") return "CANCELED" as const;
+  if (order.status === "ENTREGUE") return "DELIVERED" as const;
+  if (order.outForDelivery) return "OUT_FOR_DELIVERY" as const;
+  if (order.status === "PAGO") return "PAID" as const;
+  return "PLACED" as const;
+}
+
+export async function appOrderFulfillment(externalOrderId: string) {
+  const order = await prisma.deliveryOrder.findUnique({
+    where: { externalOrderId },
+    select: { id: true, status: true, outForDelivery: true, externalOrderId: true },
+  });
+  if (!order?.externalOrderId) throw new AppError("Pedido não encontrado", 404);
+  return {
+    externalOrderId: order.externalOrderId,
+    pdvDeliveryOrderId: order.id,
+    status: order.status,
+    outForDelivery: order.outForDelivery,
+    customerStatus: customerStatusFromStore(order),
+  };
+}
+
 export async function appPixChargeStatus(externalOrderId: string) {
   const charge = await prisma.deliveryPixCharge.findUnique({
     where: { externalOrderId },

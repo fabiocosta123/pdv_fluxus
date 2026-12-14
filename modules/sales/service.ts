@@ -226,7 +226,7 @@ export async function createSale(input: unknown) {
       where: { id: data.deliveryOrderId },
       select: { id: true, externalOrderId: true, status: true },
     });
-    if (linked?.status === "ENTREGUE") notifyDeliveryStatus(linked);
+    if (linked?.status === "ENTREGUE") await notifyDeliveryStatus(linked);
   }
   return {
     ...sale,
@@ -350,7 +350,7 @@ export async function cancelSale(id: string) {
     };
   });
   if (canceled.reopened?.externalOrderId) {
-    notifyDeliveryStatus({
+    await notifyDeliveryStatus({
       id: canceled.reopened.id,
       externalOrderId: canceled.reopened.externalOrderId,
       status: "ABERTO",
