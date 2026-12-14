@@ -62,22 +62,49 @@ export async function playDeliveryAlert() {
   if (context.state !== "running") return false;
   keepAwake(context);
   const now = context.currentTime;
-  const beep = (start: number, frequency: number) => {
-    const oscillator = context.createOscillator();
+  const compressor = context.createDynamicsCompressor();
+  compressor.threshold.value = -6;
+  compressor.knee.value = 4;
+  compressor.ratio.value = 3;
+  compressor.attack.value = 0.002;
+  compressor.release.value = 0.08;
+  const master = context.createGain();
+  master.gain.value = 1;
+  compressor.connect(master);
+  master.connect(context.destination);
+
+  const chime = (start: number, frequency: number, duration: number) => {
+    const tone = context.createOscillator();
+    const bright = context.createOscillator();
+    const brightGain = context.createGain();
     const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
+    tone.type = "triangle";
+    bright.type = "square";
+    tone.frequency.setValueAtTime(frequency * 1.04, start);
+    tone.frequency.exponentialRampToValueAtTime(frequency, start + 0.06);
+    bright.frequency.value = frequency * 2;
+    brightGain.gain.value = 0.08;
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(start);
-    oscillator.stop(start + 0.24);
+    gain.gain.exponentialRampToValueAtTime(0.98, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    tone.connect(gain);
+    bright.connect(brightGain);
+    brightGain.connect(gain);
+    gain.connect(compressor);
+    tone.start(start);
+    bright.start(start);
+    tone.stop(start + duration + 0.02);
+    bright.stop(start + duration + 0.02);
   };
+
   try {
-    beep(now, 880);
-    beep(now + 0.28, 1175);
+    const phrase = [784, 988, 1318, 1568];
+    for (let round = 0; round < 3; round += 1) {
+      const base = now + round * 1.15;
+      phrase.forEach((frequency, index) => {
+        chime(base + index * 0.18, frequency, index === phrase.length - 1 ? 0.34 : 0.2);
+      });
+    }
     return true;
   } catch {
     return false;
