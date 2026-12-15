@@ -153,7 +153,7 @@ export function useDeliveryAlert(onOrders?: (orders: DeliveryOrderView[]) => voi
     }
 
     void look();
-    const timer = window.setInterval(() => void look(), 8000);
+    const timer = window.setInterval(() => void look(), 60000);
     return () => {
       stopped = true;
       window.clearInterval(timer);
