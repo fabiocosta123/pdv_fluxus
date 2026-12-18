@@ -1,0 +1,462 @@
+[
+  {
+    "id": "cmxszxrt3000508l8g3a2v8qd",
+    "file": "scripts/named-photos/linguica_calabresa_alegra.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwupq0fy000c08ku5r8shkre",
+    "file": "scripts/named-photos/absorvente_sempre_livre.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwjvfskj000207iicb5sfl0z",
+    "file": "scripts/named-photos/agua_mineral_bio_sem_gas_510ml.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk8k1su000808ktjc0p25wp",
+    "file": "scripts/named-photos/agua_mineral_lindoya_sem_gas_1.5lt.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwjz2as5000608i6g7ztzj5s",
+    "file": "scripts/named-photos/agua_sanitaria_qboa_1lt.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwp0mgca000808js8byng0cv",
+    "file": "scripts/named-photos/agua_sanitaria_super_candida_2lt.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwzk4kci000107lbmux1enf6",
+    "file": "scripts/named-photos/agua_sanitaria_triex_2lt.webp",
+    "replace": true
+  },
+  {
+    "id": "cmvjnqu01000008jsk7p0zd8g",
+    "file": "scripts/named-photos/alcool_floops_46_1lt.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwksa7gr000008jv3e3swrqh",
+    "file": "scripts/named-photos/alface.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwhb2kz3000408l3todhziwr",
+    "file": "scripts/named-photos/alho.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkc9q7f000a08l6qam3jmr9",
+    "file": "scripts/named-photos/amaciante_downy_frescor_primavera_500.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk59v9k000a08jrokqv32eo",
+    "file": "scripts/named-photos/banana_nanica.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk55kpx000508kw904553oq",
+    "file": "scripts/named-photos/banana_terra.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxszsace000408l0titbap7o",
+    "file": "scripts/named-photos/bandeja_iogurte_pulsi_480g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxt0ft5t000008idolenen6u",
+    "file": "scripts/named-photos/batata_do_chef_400.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk5rpzr000207l9foieqcvj",
+    "file": "scripts/named-photos/beterraba.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwfdv5pf000208lbrzgm5en5",
+    "file": "scripts/named-photos/bombril_1001_utilidades.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk4ql83000108kwowrlaw0e",
+    "file": "scripts/named-photos/cebola.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwnn2lqu000a08jmy1gc6w1u",
+    "file": "scripts/named-photos/cebola_roxa.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk5q6bp000107l9yqxyr4r4",
+    "file": "scripts/named-photos/cenoura.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk0txy7000008jnwt9u2r3h",
+    "file": "scripts/named-photos/coala_lavanda.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkbqylv000308jwneroqdwv",
+    "file": "scripts/named-photos/condicionador_dove_cachos_ativos.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkbrytp000608l6ue24vml6",
+    "file": "scripts/named-photos/condicionador_dove_reconstrucao.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkbehbj000108l6d15hkbn9",
+    "file": "scripts/named-photos/condicionador_seda_glycol.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwnppyli000008idfsk0mdcy",
+    "file": "scripts/named-photos/cotonete_use.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk4ifvs000208jrbvxn5els",
+    "file": "scripts/named-photos/couve_manteiga.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwjyezzr000107ldz36qg4mh",
+    "file": "scripts/named-photos/creme_dental_oralb.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwzkhlco000008jyb99iyt9o",
+    "file": "scripts/named-photos/creme_skala_mais_cachos.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwzkj0zi000407lb9zjx7db4",
+    "file": "scripts/named-photos/creme_skala_uva.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwnurp02000907l6ucwwk4zd",
+    "file": "scripts/named-photos/desodorante_aerosol_super_energy_87g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwnuhw4p000407kz2pzkgoph",
+    "file": "scripts/named-photos/desodorante_aerosol_super_velt_87g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwns9lvl000007l59srl2h7g",
+    "file": "scripts/named-photos/desodorante_derma_control_nivea.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwns11yw000008l2z8liqn69",
+    "file": "scripts/named-photos/desodorante_dry_confort_nivea.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwns2m2x000108l26r0td8af",
+    "file": "scripts/named-photos/desodorante_protect_care_nivea.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxd5lqem000108jp39l8nk60",
+    "file": "scripts/named-photos/detergente_limpol_neutro.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxnlz0o7000008l5ssiaar4t",
+    "file": "scripts/named-photos/energetico_furioso_maca_verde_250ml.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxnm5mg8000k08i1a2ydmnmn",
+    "file": "scripts/named-photos/energetico_furioso_melancia_250ml.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxnm02sb000j08i13z3hdudv",
+    "file": "scripts/named-photos/energetico_furioso_tradicional_250ml.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxs19vfz000908jq76tkg7y8",
+    "file": "scripts/named-photos/energetico_tnt_maca_verde_269.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxs17eea000008kzj9k7p6hn",
+    "file": "scripts/named-photos/energetico_tnt_original_269.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxs18u1f000808jq7tkw3f3t",
+    "file": "scripts/named-photos/energetico_tnt_original_zero_acucar_269.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwnpuub6000007lb10soj6s1",
+    "file": "scripts/named-photos/escova_dental_cleanb.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwzjuww8000207lfr2kz9ff8",
+    "file": "scripts/named-photos/esponja_wish.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwggijfm000008juuapjpjez",
+    "file": "scripts/named-photos/esponja_wish_4_unidades.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwz470mm000608lepqeioarq",
+    "file": "scripts/named-photos/gilete_bn_ultra.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwrrjkle000108l2g50vvf0s",
+    "file": "scripts/named-photos/gillete_champions.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk3m7pi000307l2he0g0g6b",
+    "file": "scripts/named-photos/laranja_pera.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwgr7bnh000408jvokliosc7",
+    "file": "scripts/named-photos/lenco_umedecido_tropolino_120un.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk3tohk000308l8rpqzpt2c",
+    "file": "scripts/named-photos/limao_taiti.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkc0d24000508jwofjb1ea7",
+    "file": "scripts/named-photos/limpa_perfume_casa_amable_500.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkc1cjk000808l6c9vzjfx1",
+    "file": "scripts/named-photos/limpa_perfume_casa_bela_flore_500.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk0wb8v000208jnwrxfa86j",
+    "file": "scripts/named-photos/limpador_coala_algodao.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwjz48we000407ld5xqkitkm",
+    "file": "scripts/named-photos/listerine_cool_mint.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk4neyj000508jrngoswktx",
+    "file": "scripts/named-photos/maca.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk4p5h8000608jrhss48zu7",
+    "file": "scripts/named-photos/mamao_papaya.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk51e7q000408kwwkrh5vbo",
+    "file": "scripts/named-photos/manga_tommy.webp",
+    "replace": true
+  },
+  {
+    "id": "cmx91pl63000108jx9ucjx72a",
+    "file": "scripts/named-photos/melao.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwmkokdh000508l50tbpg8f2",
+    "file": "scripts/named-photos/morango_bandeja.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwffq81e000007l3kl1wl4iv",
+    "file": "scripts/named-photos/multiuso_ype_desengordurante.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwff43q1000107kwjgpe7pqr",
+    "file": "scripts/named-photos/multiuso_ype_limpa_vidros.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwqg3gro000008lbfe3ch3xm",
+    "file": "scripts/named-photos/pao_de_alho_aurora_300g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwttrhd2000008l98ed5s2us",
+    "file": "scripts/named-photos/papel_higienico_delicate_4rolos.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwjm03qc000207jysmccnryg",
+    "file": "scripts/named-photos/papel_higienico_deluxe_12_rolos.webp",
+    "replace": true
+  },
+  {
+    "id": "cmx0ry8i7000008l3gezsojy6",
+    "file": "scripts/named-photos/papel_higienico_paloma.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwfjklhe000008k48ykk8ox0",
+    "file": "scripts/named-photos/pasta_dente_closeup_hortela_70g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwqnf6nd000a07leuyvt9e8k",
+    "file": "scripts/named-photos/pepino.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk53htf000908jrdbt8p77g",
+    "file": "scripts/named-photos/pessego.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwgqra2t000308l88q4sce22",
+    "file": "scripts/named-photos/removedor_esmaltes_beira_alta.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk4lz0h000008kwlim3i4qy",
+    "file": "scripts/named-photos/repolho.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwgr9s67000508jviwpa2o3z",
+    "file": "scripts/named-photos/sabao_em_pedra_ype_neutro.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk6wpq7000108je3l11g0wp",
+    "file": "scripts/named-photos/sabao_em_po_brilhante_800g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmvjnjw70000208jvzh947xdm",
+    "file": "scripts/named-photos/sabao_em_po_tixan_maciez_800g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmvjni0pp000108jvjl0doiaw",
+    "file": "scripts/named-photos/sabao_em_po_tixan_primavera_800g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk354jj000008l86412kmoi",
+    "file": "scripts/named-photos/sabonete_albany_80g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwfjqlgi000108k48d4lj1i3",
+    "file": "scripts/named-photos/sabonete_fresh_rexona.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwnv0cwk000b07l6heaqx2cm",
+    "file": "scripts/named-photos/sabonete_intimo_derma_feme_fresh_200ml.webp",
+    "replace": true
+  },
+  {
+    "id": "cmvjnbfeh000a08kz5u7218da",
+    "file": "scripts/named-photos/sabonete_lavanda_johnson.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwzkc5en000707lfyxygs46e",
+    "file": "scripts/named-photos/sabonete_nivea_lavanda.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxjm0h5j000208l7972t6o0p",
+    "file": "scripts/named-photos/sabonete_sienes_rosas_vermelhas.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxjlyp8e000108l71m38gg0p",
+    "file": "scripts/named-photos/sabonete_sientes_proteinas_ao_leite.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwnlv2rd000108jm420oqqey",
+    "file": "scripts/named-photos/sazon_caldo_legumes.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkbo2lg000408l6cx5rvgi9",
+    "file": "scripts/named-photos/shampoo_dove_cachos_ativos.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkbp3if000108jw4z548i1k",
+    "file": "scripts/named-photos/shampoo_dove_reconstrucao.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwkbd5g7000008l6bogvthc3",
+    "file": "scripts/named-photos/shampoo_seda_glycol_300ml.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwwbfmww000108l0wbbll3f6",
+    "file": "scripts/named-photos/sorvete_morango_pote_kaskin_2lt.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwwb9dp7000b08l9ngoykph4",
+    "file": "scripts/named-photos/sorvete_napolitano_kaskin_2lt.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwwbciv1000008l01yanhqt7",
+    "file": "scripts/named-photos/sovete_pote_chocolate_kaskin_2lt.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxnmalfx000m08i13oozk7g4",
+    "file": "scripts/named-photos/suco_em_po_fruit_abacaxi_18g.webp",
+    "replace": true
+  },
+  {
+    "id": "cmxnm8nhb000l08i1aaou2zsa",
+    "file": "scripts/named-photos/suco_em_po_fruit_morango.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwnuwsd1000a07l6aw9afoet",
+    "file": "scripts/named-photos/talco_meu_pe_tradicional.webp",
+    "replace": true
+  },
+  {
+    "id": "cmwk4txe8000708jri74nb6md",
+    "file": "scripts/named-photos/tomate.webp",
+    "replace": true
+  },
+  {
+    "id": "cmx9ans6b000008l47ok1hb2n",
+    "file": "scripts/named-photos/tubaina_schincariol_2lt.webp",
+    "replace": true
+  }
+]
