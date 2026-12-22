@@ -42,6 +42,7 @@ type SavedOrder = {
   deliveryDate: string;
   paid: boolean;
   total: number;
+  receivedAt: string | null;
   createdAt: string;
   items: {
     id: string;
@@ -98,6 +99,7 @@ export default function PurchaseOrderPage() {
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -248,6 +250,33 @@ export default function PurchaseOrderPage() {
     }
   }
 
+  async function deleteOrder(order: SavedOrder) {
+    if (order.receivedAt) {
+      toast.error("Pedido já recebido. O estoque já foi atualizado.");
+      return;
+    }
+    const ok = window.confirm(
+      `Excluir o pedido de ${order.supplierName}? A conta no financeiro também sai.`,
+    );
+    if (!ok) return;
+
+    setDeletingId(order.id);
+    try {
+      const response = await fetch(`/api/purchases/orders/${order.id}`, { method: "DELETE" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        toast.error(data.error || "Não foi possível excluir o pedido");
+        return;
+      }
+      setOrders((current) => current.filter((item) => item.id !== order.id));
+      toast.success("Pedido excluído.");
+    } catch {
+      toast.error("Não foi possível excluir o pedido");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b px-6 py-4 flex items-center gap-4">
@@ -382,10 +411,11 @@ export default function PurchaseOrderPage() {
                     <button
                       type="button"
                       onClick={() => setLines((current) => current.filter((item) => item.productId !== line.productId))}
-                      className="rounded-xl p-2 text-gray-400 hover:bg-red-50 hover:text-red-600"
-                      aria-label={`Tirar ${line.name}`}
+                      className="flex items-center gap-1 rounded-xl px-2 py-2 text-xs font-black uppercase text-red-600 hover:bg-red-50"
+                      aria-label={`Excluir ${line.name}`}
                     >
                       <Trash2 className="h-4 w-4" />
+                      Excluir
                     </button>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -483,8 +513,18 @@ export default function PurchaseOrderPage() {
                 <div className="text-right">
                   <p className="text-xl font-black text-gray-900">{money(order.total)}</p>
                   <p className={`text-xs font-black uppercase ${order.paid ? "text-emerald-700" : "text-amber-700"}`}>
-                    {order.paid ? "Pago" : "Em aberto"}
+                    {order.receivedAt ? "Recebido" : order.paid ? "Pago" : "Em aberto"}
                   </p>
+                  {!order.receivedAt && (
+                    <button
+                      type="button"
+                      onClick={() => void deleteOrder(order)}
+                      disabled={deletingId === order.id}
+                      className="mt-2 rounded-xl border border-red-200 px-3 py-2 text-xs font-black uppercase text-red-600 hover:bg-red-50 disabled:opacity-60"
+                    >
+                      {deletingId === order.id ? "Excluindo..." : "Excluir"}
+                    </button>
+                  )}
                 </div>
               </div>
               <p className="text-xs text-gray-500">

@@ -201,3 +201,21 @@ export async function receivePurchaseOrder(id: string, input: unknown) {
 
   return { ...toOrder(saved.order), settled: saved.settled };
 }
+
+export async function deletePurchaseOrder(id: string) {
+  const order = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    include: { expense: { include: { cashierSession: { select: { status: true } } } } },
+  });
+  if (!order) throw new AppError("Pedido não encontrado", 404);
+  if (order.receivedAt) throw new AppError("Pedido já recebido. O estoque já foi atualizado.", 409);
+  if (order.expense?.cashierSession?.status === "CLOSED") {
+    throw new AppError("A conta deste pedido está ligada a um caixa já fechado", 409);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const removed = await tx.purchaseOrder.deleteMany({ where: { id, receivedAt: null } });
+    if (removed.count === 0) throw new AppError("Pedido já recebido. O estoque já foi atualizado.", 409);
+    if (order.expenseId) await tx.expense.delete({ where: { id: order.expenseId } });
+  });
+}
