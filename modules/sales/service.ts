@@ -226,7 +226,11 @@ export async function createSale(input: unknown) {
       where: { id: data.deliveryOrderId },
       select: { id: true, externalOrderId: true, status: true },
     });
-    if (linked?.status === "ENTREGUE") await notifyDeliveryStatus(linked);
+    // Prepaid PIX leaves the APP card at PAGO (not ENTREGUE). Notify Delivery
+    // so tracking can show Pago without waiting for the throttled PDV pull.
+    if (linked?.status === "ENTREGUE" || linked?.status === "PAGO") {
+      await notifyDeliveryStatus(linked);
+    }
   }
   return {
     ...sale,
